@@ -666,13 +666,27 @@ var voice = null;
 function pickVoice(){ if (!window.speechSynthesis) return; var vs = speechSynthesis.getVoices(); if (!vs.length) return;
   voice = vs.filter(function(v){ return /en[-_]US/i.test(v.lang) && /male|david|alex|fred|guy|daniel/i.test(v.name); })[0] || vs.filter(function(v){ return /en[-_]US/i.test(v.lang); })[0] || vs.filter(function(v){ return /^en/i.test(v.lang); })[0] || null; }
 if (window.speechSynthesis){ pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch(e){} }
+/* Chrome can silently drop an utterance spoken straight after cancel(), and drops
+   onend if the utterance is garbage collected, so keep a reference and leave a gap. */
+function tts(txt, rate, pitch, onend){
+  if (S.mute || !window.speechSynthesis) return false;
+  var ss = speechSynthesis;
+  try {
+    var u = new SpeechSynthesisUtterance(txt); if (voice) u.voice = voice; u.lang = voice ? voice.lang : "en-US";
+    u.rate = rate||1; u.pitch = pitch||1; u.volume = 1; if (onend){ u.onend = onend; u.onerror = onend; }
+    tts.keep = u;
+    if (ss.speaking || ss.pending){ ss.cancel(); setTimeout(function(){ try { ss.resume(); ss.speak(u); } catch(e){} }, 90); }
+    else { ss.resume(); ss.speak(u); }
+    return true;
+  } catch(e){ return false; }
+}
 function say(txt, key, gap){
   key = key||txt; var now = performance.now();
   if (lastSay[key] && now-lastSay[key] < (gap||6000)) return;
   lastSay[key] = now;
   if (S.mute || !S.voice || !window.speechSynthesis) return;
   if (speechSynthesis.speaking && !/missile|pull up|bandit/i.test(txt)) return;
-  try { var u = new SpeechSynthesisUtterance(txt); if (voice) u.voice = voice; u.rate = 1.12; u.pitch = 0.85; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch(e){}
+  tts(txt, 1.12, 0.85);
 }
 
 /* ---------------- shared textures ---------------- */
@@ -1581,13 +1595,24 @@ function sealSnap(){ burst(0.14, 3600, 0.5, 1); setTimeout(function(){ burst(0.3
 /* sequencing (stops cleanly if the mission ends, waits while paused) */
 function hfLater(ms, fn){ var c = G.code; if (!c) return; var tok = c.tok; setTimeout(function again(){ if (G.code!==c || c.tok!==tok) return; if (G.paused){ setTimeout(again, 250); return; } fn(); }, ms); }
 function hfRun(list, fin){ var i = 0; (function nx(){ if (i >= list.length){ if (fin) fin(); return; } var s = list[i++]; if (!s) return nx(); s(function(){ hfLater(160, nx); }); })(); }
+function hfBurble(ms){ // a muffled voice-like sound on the radio, used if the browser cannot speak
+  if (!audio()) return; var t = AC.currentTime, d = ms/1000;
+  var src = AC.createBufferSource(); src.buffer = noise(); src.loop = true;
+  var bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 3;
+  var g = AC.createGain(); g.gain.value = 0.0001; src.connect(bp); bp.connect(g); g.connect(master);
+  for (var k=0; k<d*7; k++){ var at = t + k/7; g.gain.setTargetAtTime(Math.random()<0.8 ? 0.35 : 0.02, at, 0.03); bp.frequency.setTargetAtTime(450 + Math.random()*900, at, 0.04); }
+  g.gain.setTargetAtTime(0.0001, t+d, 0.05); src.start(t); src.stop(t+d+0.3);
+}
 function hfSpeak(txt, done){
   var fired = false; function end(){ if (fired) return; fired = true; done(); }
-  var est = 600 + txt.length*58;
-  if (!S.mute && S.voice && window.speechSynthesis){
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt.replace(/X-RAY/g,"X-ray")); if (voice) u.voice = voice; u.rate = 0.95; u.pitch = 0.7; u.volume = 1; u.onend = end; u.onerror = end; speechSynthesis.speak(u); setTimeout(end, est*2.5+2500); }
-    catch(e){ setTimeout(end, est); }
-  } else setTimeout(end, est);
+  var est = 600 + txt.length*58, started = false;
+  // the radio always speaks unless the sound is off ("Crew voices" only covers the crew)
+  var ok = tts(txt.replace(/X-RAY/g,"X-ray"), 0.95, 0.7, end);
+  if (ok){
+    tts.keep.onstart = function(){ started = true; };
+    setTimeout(function(){ if (!started && !speechSynthesis.speaking && !fired){ hfBurble(est); setTimeout(end, est); } }, 1600);
+    setTimeout(end, est*2.5+2500);
+  } else { if (!S.mute) hfBurble(est); setTimeout(end, est); }
 }
 function hfShow(txt, crash){
   var el = $("codeMsg"); el.classList.toggle("crash", !!crash); el.textContent = "";
@@ -2478,13 +2503,12 @@ function roar(on){
 }
 function paSay(who, txt, spoken){
   radio("<b>" + who + ":</b> " + txt, null);
-  if (S.mute || !S.voice || !window.speechSynthesis) return;
-  try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(spoken || txt); if (voice) u.voice = voice; u.rate = 1.0; u.pitch = 0.75; speechSynthesis.speak(u); } catch(e){}
+  tts(spoken || txt, 1.0, 0.75);
 }
 function crewSay(who, txt){
   radio("<b>" + who + ":</b> " + txt, "g");
-  if (S.mute || !S.voice || !window.speechSynthesis) return;
-  try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); if (voice) u.voice = voice; u.rate = 1.1; u.pitch = 1.0; speechSynthesis.speak(u); } catch(e){}
+  if (!S.voice || (G.code && !$("codeBox").classList.contains("hide"))) return; // never talk over the radio
+  tts(txt, 1.1, 1.0);
 }
 function sFact(h){ var el = $("sFact"); el.innerHTML = "<b>🎖 HOW IT REALLY WORKED:</b> " + h; el.classList.remove("hide"); clearTimeout(sFact.t); sFact.t = setTimeout(function(){ el.classList.add("hide"); }, 16000); }
 
@@ -2666,7 +2690,7 @@ function siloCode(){
   var msg = SL.wait.msg; SL.wait = null; SL.inBox = true; setAct(null);
   var short = SL.codes > 0; SL.codes++;
   openCode({
-    title:"📢 PRIMARY ALERTING SYSTEM", freq:"SAC LINE · RED PHONE", morse:null, base:0.035, fake: msg.fake ? true : false,
+    title:"📢 PRIMARY ALERTING SYSTEM", freq:"SAC LINE · RED PHONE", morse:null, base:0.065, fake: msg.fake ? true : false,
     intro:"Deep underground, missile crews got their orders from Strategic Air Command over the <b>Primary Alerting System</b>: a loudspeaker and a red telephone wired straight to the command post. Every crew heard the same message at the same moment.",
     callSpoken:"This is High Tower, High Tower. All missile crews, stand by to copy. I say again, all missile crews, stand by to copy.", callShown:"HIGH TOWER, HIGH TOWER. ALL MISSILE CREWS STAND BY TO COPY.", callPad:"HIGH TOWER · ALL CREWS",
     callFact:"Broadcasts began with a call sign so crews knew who was speaking. <b>High Tower</b> is a made-up call sign for this game, and every code you hear is invented.",

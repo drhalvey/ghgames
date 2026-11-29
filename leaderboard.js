@@ -185,10 +185,15 @@
   function flushPending() {
     if (!submitCfg) return;
     var k = PEND_KEY + submitCfg.game, v = lsGet(k);
-    if (v === null || v === "") return;
-    lsDel(k);
-    Leaderboard.submit(Number(v));
+    if (v !== null && v !== "") { lsDel(k); Leaderboard.submit(Number(v)); }
+    // extra boards on the same page (e.g. Alert Force's War Room) wait here too
+    Object.keys(extraCfgs).forEach(function (g) {
+      var k2 = PEND_KEY + g, v2 = lsGet(k2);
+      if (v2 === null || v2 === "") return;
+      lsDel(k2); Leaderboard.submitTo(g, Number(v2), extraCfgs[g].dir);
+    });
   }
+  var extraCfgs = {};
 
   // ---- nickname widgets (used both in the bar and inside each board) ----
   function paintNick(container, opts) {
@@ -291,6 +296,13 @@
       { name: "Maj Gears", score: 24000, from: "all" },
       { name: "Col Chrome", score: 32000, from: "all" }
     ],
+    "alert-force-warroom": [
+      { name: "Amn Pixel", score: 800, from: "day" },
+      { name: "Sgt Sprocket", score: 2000, from: "day" },
+      { name: "Lt Circuit", score: 3500, from: "week" },
+      { name: "Capt Clank", score: 5000, from: "month" },
+      { name: "Col Chrome", score: 6500, from: "all" }
+    ],
     "over-the-top": [
       { name: "Pvt Pixel", score: 600, from: "day" },
       { name: "Cpl Cog", score: 1500, from: "day" },
@@ -337,6 +349,14 @@
             .then(null, direct)
         : direct();
       return send.then(function () { refreshAll(); }).catch(function () {});
+    },
+
+    // A second board on the same page (e.g. a separate mode): submits to another game id
+    // without changing where the page's main submit() goes.
+    submitTo: function (game, score, dir) {
+      var keep = submitCfg;
+      submitCfg = extraCfgs[game] = { game: game, dir: dir || "desc" };
+      try { return Leaderboard.submit(score); } finally { submitCfg = keep; }
     },
 
     // standalone shared nickname bar (used on the hub / homepage)

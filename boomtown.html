@@ -221,7 +221,7 @@
     <div class="sheet" id="sheet" hidden><div class="card" id="sheetCard"></div></div>
   </div>
 
-  <p class="help">Roll the dice and go round the board. Land on a street, train line or power and water that nobody owns and you can buy it, or it goes to auction. Land on someone else's place and you pay them rent. Own every street of one colour to double the rent and build cottages (then a tower) to make it much bigger. Pass Payday to collect $200. Headline and Lucky Dip cards can help or hurt. Three doubles in a row, or landing on Busted!, sends you to the Lock-up: pay $50, use a card, or try to roll doubles. Trade with other players, mortgage places when you need cash, and the last one not bankrupt wins (or the richest when the rounds run out). In Economics mode you can also borrow from the bank, save for interest, watch the Reserve Bank change interest rates, ride property booms and busts, and buy gold. Tap any square to see its deed. 🗺️ flips between the 3D table and a flat board. Your game saves by itself.</p>
+  <p class="help">Roll the dice and go round the board. Land on a street, train line or power and water that nobody owns and you can buy it, or it goes to auction. Land on someone else's place and you pay them rent. Own every street of one colour to double the rent and build cottages (then a tower) to make it much bigger. Pass Payday to collect $200. Headline and Lucky Dip cards can help or hurt. Three doubles in a row, or landing on Busted!, sends you to the Lock-up: pay $50, use a card, or try to roll doubles. Trade with other players, mortgage places when you need cash, and the last one not bankrupt wins (or the richest when the rounds run out). In Economics mode you can also borrow from the bank (paying interest plus a tenth back every lap, and the bank can call in a loan that grows too big for what you own), save for interest, watch the Reserve Bank change interest rates, ride property booms and busts, and buy gold. Tap any square to see its deed. 🗺️ flips between the 3D table and a flat board. Your game saves by itself.</p>
   <div id="lb"></div>
 </div>
 
@@ -499,9 +499,21 @@ var BT = (function () {
   function goldPx(G) { return G.E ? G.E.goldPx : 100; }
   function goldBuy(G) { return Math.round(goldPx(G) * (G.E && G.E.goldStd ? 1 : 1.02)); }
   function goldSell(G) { return Math.round(goldPx(G) * (G.E && G.E.goldStd ? 1 : 0.98)); }
-  function loanRate(G, s) {
+  // banks charge more when you owe a lot compared with what you own (risk pricing)
+  function lvrOf(G, s, extra) { var p = P(G, s), c = collateral(G, s); return (p.loan + (extra || 0)) / Math.max(1, c); }
+  function riskPrem(G, s, extra) { var l = lvrOf(G, s, extra); return l > 0.8 ? 4 : l > 0.6 ? 2 : l > 0.4 ? 1 : 0; }
+  function loanRate(G, s, extra) {
     var st = P(G, s).stars, prem = [0, 8, 5, 3, 2, 1][st];
-    return +(G.E.rate + prem).toFixed(2);
+    return +(G.E.rate + prem + (P(G, s).loan + (extra || 0) > 0 ? riskPrem(G, s, extra) : 0)).toFixed(2);
+  }
+  // each Payday you pay the interest plus a tenth of the loan back
+  var PAYBACK = 0.1;
+  function loanPayment(G, s) { var p = P(G, s); if (p.loan <= 0) return { i: 0, back: 0 }; var i = Math.round(p.loan * loanRate(G, s) / 100); return { i: i, back: Math.min(p.loan, Math.max(20, Math.round(p.loan * PAYBACK))) }; }
+  // money coming in each lap: Payday plus the rent you can expect from your places
+  function incomeOf(G, s) {
+    var opp = Math.max(1, alive(G).length - 1), t = 200;
+    BUYABLE.forEach(function (i) { if (G.props[i].o === s) t += rentOf(G, i, 7) * 0.13 * opp; });
+    return Math.round(t);
   }
   function saveRate(G) { return +Math.max(0, G.E.rate - 1.5).toFixed(2); }
   function totalLoans(G) { return G.players.reduce(function (a, p) { return a + (p.out ? 0 : p.loan); }, 0); }
@@ -517,9 +529,13 @@ var BT = (function () {
     var t = 0; BUYABLE.forEach(function (i) { var pr = G.props[i]; if (pr.o === s && !pr.m) t += priceOf(G, i) + pr.h * houseCost(G, i); });
     return t + P(G, s).gold * goldPx(G);
   }
+  // the most the bank will let you owe against what you own (the loan-to-value cap)
+  function securedCap(G, s) { var p = P(G, s); if (p.stars <= 1) return 0; return Math.round(50 * p.stars + collateral(G, s) * (0.4 + 0.05 * p.stars)); }
+  // the most you could keep up repayments on from your income (serviceability)
+  function serviceCap(G, s) { var p = P(G, s), r = (G.E.rate + [0, 8, 5, 3, 2, 1][p.stars] + 2) / 100; return Math.round(incomeOf(G, s) * 0.5 / (r + PAYBACK)); }
   function creditLimit(G, s) {
     var p = P(G, s); if (p.stars <= 1) return 0;
-    var lim = 150 * p.stars + collateral(G, s) * (0.3 + 0.1 * p.stars);
+    var lim = Math.min(securedCap(G, s), serviceCap(G, s));
     return Math.max(0, Math.min(Math.round(lim) - p.loan, creditAvail(G)));
   }
   function setStars(G, s, d, why) {
@@ -534,13 +550,29 @@ var BT = (function () {
       if (e > 0) { p.save += e; p.st.intEarned += e; log(G, p.name + " earned " + money(e) + " interest on savings (" + saveRate(G) + "% a year).", s); ev(G, { k: "lesson", id: "saving", s: s }); }
     }
     if (p.loan > 0) {
-      var i = Math.round(p.loan * loanRate(G, s) / 100);
-      if (i > 0) {
-        log(G, p.name + " owes " + money(i) + " interest on a " + money(p.loan) + " loan (" + loanRate(G, s) + "% a year).", s);
-        ev(G, { k: "lesson", id: "interest", s: s });
-        p.st.intPaid += i;
-        if (p.cash >= i) { p.cash -= i; ev(G, { k: "cash", s: s, d: -i }); p.onTime++; if (p.onTime >= 2) { p.onTime = 0; setStars(G, s, 1, "paid interest on time"); } }
-        else { p.onTime = 0; p.missed++; p.loan += i; log(G, p.name + " couldn't pay, so the bank added the " + money(i) + " to the loan. Interest on interest!", s); ev(G, { k: "lesson", id: "compound", s: s }); setStars(G, s, -1, "missed an interest payment"); }
+      var lp = loanPayment(G, s), i = lp.i, back = lp.back, due = i + back;
+      log(G, p.name + "'s loan repayment: " + money(i) + " interest (" + loanRate(G, s) + "% a year) plus " + money(back) + " paid back, on a " + money(p.loan) + " loan.", s);
+      ev(G, { k: "lesson", id: "interest", s: s });
+      p.st.intPaid += i;
+      if (p.cash >= due) {
+        p.cash -= due; p.loan -= back; ev(G, { k: "cash", s: s, d: -due }); p.onTime++;
+        if (p.loan === 0) log(G, p.name + " has paid off the whole loan!", s);
+        if (p.onTime >= 2) { p.onTime = 0; setStars(G, s, 1, "paid on time"); }
+      } else {
+        // pay what you can; the unpaid interest goes on the loan
+        var part = Math.max(0, Math.min(p.cash, i)); p.cash -= part; if (part) ev(G, { k: "cash", s: s, d: -part });
+        p.onTime = 0; p.missed++; p.loan += i - part;
+        log(G, p.name + " couldn't make the repayment, so the bank added " + money(i - part) + " to the loan. Interest on interest!", s);
+        ev(G, { k: "lesson", id: "compound", s: s }); setStars(G, s, -1, "missed a repayment");
+      }
+    }
+    // the bank checks the loan against what you own. If prices fell or your rating dropped, it calls in the extra.
+    if (p.loan > 0) {
+      var cap = securedCap(G, s), over = p.loan - Math.round(cap * 1.1);
+      if (over > 20) {
+        log(G, "The bank says " + p.name + "'s loan is too big for what they own now. It wants " + money(over) + " back straight away!", s);
+        ev(G, { k: "lesson", id: "marginCall", s: s });
+        p.callDue = over;
       }
     }
   }
@@ -602,6 +634,8 @@ var BT = (function () {
     G.phase = "roll"; G.pending = null;
     if (p.jail > 0) G.pending = { t: "jail", s: G.turn };
     ev(G, { k: "turn", s: G.turn });
+    // a loan the bank called in at Payday has to be paid now (sell, mortgage or go bankrupt)
+    if (G.E && p.callDue) { var due = Math.min(p.callDue, p.loan); p.callDue = 0; if (due > 0) owe(G, G.turn, -4, due, "loancall"); }
   }
   function nextTurn(G) {
     if (checkOver(G)) return;
@@ -764,6 +798,7 @@ var BT = (function () {
       var each = Math.round(amt / Math.max(1, others.length));
       others.forEach(function (k) { G.players[k].cash += each; ev(G, { k: "cash", s: k, d: each }); });
     }
+    else if (to === -4) p.loan = Math.max(0, p.loan - amt);
     else if (to === -1 && G.opts.parkPot && (why === "tax" || why === "card" || why === "repairs" || why === "jail")) G.pot += amt;
   }
   function settleDebt(G) {
@@ -1353,7 +1388,7 @@ var BT = (function () {
     canBuild: canBuild, canSell: canSell, canMortgage: canMortgage, canUnmortgage: canUnmortgage, liquid: liquid, netWorth: netWorth,
     loanRate: loanRate, saveRate: saveRate, creditLimit: creditLimit, creditAvail: creditAvail, bankCapacity: bankCapacity,
     totalLoans: totalLoans, goldBuy: goldBuy, goldSell: goldSell, tradeOk: tradeOk, tradeText: tradeText, aiTradeValue: aiTradeValue,
-    groupBuilt: groupBuilt, countOwned: countOwned, mkt: mkt, dangerRent: dangerRent, collateral: collateral, GROUP_OF: function (i) { return SQ[i].g; }
+    groupBuilt: groupBuilt, countOwned: countOwned, securedCap: securedCap, serviceCap: serviceCap, incomeOf: incomeOf, loanPayment: loanPayment, lvrOf: lvrOf, riskPrem: riskPrem, mkt: mkt, dangerRent: dangerRent, collateral: collateral, GROUP_OF: function (i) { return SQ[i].g; }
   };
 })();
 if (typeof module !== "undefined") module.exports = BT;
@@ -1907,7 +1942,7 @@ function renderBar(force) {
     bb.appendChild(btn("🎲 Try for doubles", "alt", () => doAct({ t: "jailRoll" }), anim));
   } else if (pd.t === "debt") {
     const raise = BT.liquid(G, w) + (G.E ? BT.creditLimit(G, w) : 0);
-    msg.innerHTML = hot + "You owe <b>" + M(pd.amt) + "</b> and have " + M(p.cash) + ". " + (raise >= pd.amt ? "Sell buildings, mortgage places" + (G.E ? ", borrow or sell gold" : "") + " to raise it." : "You can't raise enough. You're bankrupt.");
+    msg.innerHTML = hot + (pd.why === "loancall" ? "🏦 The bank has called in part of your loan. " : "") + "You owe <b>" + M(pd.amt) + "</b> and have " + M(p.cash) + ". " + (raise >= pd.amt ? "Sell buildings, mortgage places" + (G.E ? ", borrow or sell gold" : "") + " to raise it." : "You can't raise enough. You're bankrupt.");
     bb.appendChild(btn("Pay " + M(pd.amt), "", () => doAct({ t: "payDebt" }), anim || p.cash < pd.amt));
     bb.appendChild(btn("Raise money", "alt", () => showPlaces()));
     if (G.E) bb.appendChild(btn("🏦 Bank", "alt", () => showBank()));
@@ -2068,8 +2103,9 @@ function showBank() {
     h += row("Buy gold", "buyGold", [["1 oz " + M(BT.goldBuy(G)), p.cash >= BT.goldBuy(G) ? 1 : 0], ["5 oz", p.cash >= 5 * BT.goldBuy(G) ? 5 : 0]], !ok || raising);
     h += row("Sell gold", "sellGold", [["1 oz " + M(BT.goldSell(G)), Math.min(1, p.gold)], ["All", p.gold]], !ok);
   }
-  h += "<div class='tip'>" + (p.loan ? "Each time you pass Payday (one year) you pay " + M(Math.round(p.loan * BT.loanRate(G, s) / 100)) + " interest on your loan. " : "") +
-    "Borrowing lets you buy and build sooner, but interest costs you every year. Saving earns a little interest. Pay on time and your stars go up, which makes loans cheaper." +
+  const lp = BT.loanPayment(G, s);
+  h += "<div class='tip'>" + (p.loan ? "Each time you pass Payday (one year) you pay " + M(lp.i) + " interest plus " + M(lp.back) + " of the loan back, " + M(lp.i + lp.back) + " in all. " : "") +
+    "The bank only lends up to about " + Math.round((0.4 + 0.05 * p.stars) * 100) + "% of what your places are worth, and only as much as your income (Payday plus rent, about " + M(BT.incomeOf(G, s)) + " a lap) can pay back. The more you owe compared with what you own, the higher your interest rate. If prices fall, the bank can call in part of your loan. Saving earns a little interest. Pay on time and your stars go up, which makes loans cheaper." +
     (E.goldStd ? " Your money is gold certificates: every $" + E.goldPx + " can be swapped for 1 oz of real gold at the bank." : "") + "</div>";
   if (!ok) h += "<p class='help'>You can use the bank on your own turn.</p>";
   sheet(h, "bank");
@@ -2097,10 +2133,11 @@ function showLog() { sheet("<h3>📜 What happened</h3>" + G.log.slice(-30).reve
 /* ---- money lessons (Economics) ---- */
 const LESSONS = {
   borrow: ["Borrowing", "The bank lent you money so you can buy or build now. It isn't free: every time you pass Payday (one year) you pay interest on top, until you pay the loan back."],
-  interest: ["Interest", "Interest is the price of borrowing. Borrow $1,000 at 8% and you pay $80 every year, and you still owe the $1,000 until you pay it back."],
+  interest: ["Interest and repayments", "Interest is the price of borrowing. Borrow $1,000 at 8% and you pay $80 a year in interest. Banks also want some of the loan back every year, so here you pay a tenth ($100) as well. That's $180 a year, so make sure your rent can cover it."],
+  marginCall: ["The bank called in your loan", "Banks only lend up to part of what your places are worth. When prices fall, or your credit rating drops, your loan can end up too big for what you own. Then the bank wants the extra back straight away, even if you have to sell. That's what happens to people who borrow to the max before a bust."],
   saving: ["Saving", "Money you save in the bank earns interest. The bank pays you because it lends your savings to other people and charges them more."],
   compound: ["Interest on interest", "When you can't pay the interest, the bank adds it to your loan. Next year you pay interest on a bigger loan. That's how debts snowball, so pay on time!"],
-  stars: ["Your credit rating", "Banks give you stars for paying on time. More stars means cheaper loans and a bigger limit. Miss a payment and you lose a star. One star and nobody will lend to you."],
+  stars: ["Your credit rating", "Banks give you stars for paying on time. More stars means cheaper loans and a bigger limit. Banks also look at how much you earn and how much you already owe. Miss a payment and you lose a star. One star and nobody will lend to you."],
   rateUp: ["Interest rates went up", "The Reserve Bank raised interest rates. Loans cost more, so people borrow less and house prices usually cool down. Savers earn more."],
   rateDown: ["Interest rates went down", "The Reserve Bank cut interest rates. Loans get cheaper, so people borrow more and house prices often go up. Savers earn less."],
   creditTight: ["Credit supply", "A bank can only lend so much. When most of it is lent out, or the banks get nervous, loans are hard to get even with a good rating. When banks are keen, loans are easy and prices rise."],
@@ -2139,11 +2176,14 @@ function adviceFor(s, a) {
   };
   const lvlRisk = n => { const L = ["low", "medium", "high"]; if (L.indexOf(n) > L.indexOf(A.risk)) A.risk = n; };
   if (a.t === "borrow") {
-    const n = a.amt, r = BT.loanRate(G, s), per = Math.round(n * r / 100), debt = p.loan + n, coll = BT.collateral(G, s);
+    const n = a.amt, r = BT.loanRate(G, s, n), per = Math.round((p.loan + n) * r / 100) - Math.round(p.loan * BT.loanRate(G, s) / 100), debt = p.loan + n, coll = BT.collateral(G, s);
+    const yearPay = Math.round(debt * r / 100) + Math.max(20, Math.round(debt * 0.1)), inc = BT.incomeOf(G, s);
     const lev = debt / Math.max(1, coll + p.cash + n);
     A.title = "Borrow " + M(n) + "?";
-    A.what = "The bank gives you " + M(n) + " now. You pay it back later, and until then you pay interest every time you pass Payday.";
-    A.nums.push("Interest: " + M(per) + " every lap (" + r + "% a year). Over 5 laps that's " + M(per * 5) + ", and you'd still owe the " + M(n) + ".");
+    A.what = "The bank gives you " + M(n) + " now. Every time you pass Payday you pay interest plus a tenth of the loan back.";
+    A.nums.push("Your interest rate would be " + r + "% a year" + (BT.riskPrem(G, s, n) ? ", including an extra " + BT.riskPrem(G, s, n) + "% because you'd owe a lot compared with what you own" : "") + ". This loan adds about " + M(per) + " interest a lap.");
+    A.nums.push("Each Payday you'd pay about " + M(yearPay) + " (interest plus paying some back). Your income is about " + M(inc) + " a lap (Payday plus rent).");
+    if (yearPay > inc * 0.6) { A.risks.push("Repayments would eat " + Math.round(yearPay / Math.max(1, inc) * 100) + "% of your income. A couple of big rents and you'd miss a payment."); lvlRisk("high"); }
     A.nums.push("Your total loan would be " + M(debt) + ". You own " + M(coll) + " of places and gold, so you'd be borrowing " + Math.round(lev * 100) + "% of what you have. (That's called leverage.)");
     // what could it pay for?
     if (pd && pd.t === "buy" && pd.s === s) {
@@ -2156,9 +2196,9 @@ function adviceFor(s, a) {
         A.nums.push("Example: a building on " + SQ[b].name + " costs " + M(c) + " and adds " + M(extra) + " rent. Expect about " + M(expect(extra)) + " more a lap, while borrowing " + M(c) + " costs " + M(ci) + " a lap. " + (expect(extra) > ci ? "The rent should beat the interest." : "The interest is bigger than the extra rent, so it may not pay."));
       } else A.risks.push("You don't have a set to build on, and nothing to buy right now. Money borrowed and just kept in your pocket only costs you interest.");
     }
-    A.risks.push("If prices fall (a bust), your places are worth less but your loan stays the same size.");
+    A.risks.push("If prices fall (a bust), your places are worth less but your loan stays the same size, and the bank can demand part of it back straight away.");
     if (G.lvl >= 2) A.risks.push("If the Reserve Bank raises rates, your interest goes up too. Right now the bank rate is " + E.rate + "%.");
-    A.risks.push("Miss an interest payment and you lose a credit star, and the interest gets added to the loan (interest on interest).");
+    A.risks.push("Miss a repayment and you lose a credit star, and the interest gets added to the loan (interest on interest). Fewer stars also shrinks how much the bank will let you owe.");
     if (raising) { A.risks.push("You're borrowing to pay a bill. That keeps you in the game, but it doesn't earn anything back."); lvlRisk("medium"); }
     lvlRisk(lev > 0.65 || r >= 10 ? "high" : lev > 0.35 ? "medium" : "low");
     A.good = "Borrowing is smart when the money earns more than it costs, like finishing a set or building where lots of people land. It's risky when it pays for things that don't earn.";
@@ -2530,7 +2570,7 @@ $("bCont").onclick = () => { A3.sfx("click"); const g = S.game; if (!g) return; 
 $("bHow").onclick = () => {
   A3.hide("ovTitle");
   G = null;
-  sheet("<h3>How to play Boomtown</h3><p>Everyone starts with the same cash. Take turns to roll two dice and move round the board.</p><p><b>Buy</b> a street, train line or utility nobody owns, or let it go to auction. <b>Rent</b>: land on someone else's place and you pay them.</p><p><b>Sets</b>: own every street of one colour and the rent doubles. Then build cottages (evenly), and a tower after four cottages, for much bigger rent.</p><p><b>Payday</b>: collect $200 each time you pass. <b>Headline</b> and <b>Lucky Dip</b> cards can help or hurt.</p><p><b>Lock-up</b>: three doubles in a row or landing on Busted! puts you in. Pay $50, use a card, or try for doubles.</p><p><b>Short of cash?</b> Sell buildings or mortgage places. If you still can't pay, you're bankrupt.</p><p><b>Economics mode</b> adds a bank: borrow (and pay interest every lap), save (and earn interest), keep your credit stars up, watch the Reserve Bank move interest rates, ride property booms and busts, and trade gold.</p><div class='row'><button class='btn small' id='howOk'>Got it</button></div>");
+  sheet("<h3>How to play Boomtown</h3><p>Everyone starts with the same cash. Take turns to roll two dice and move round the board.</p><p><b>Buy</b> a street, train line or utility nobody owns, or let it go to auction. <b>Rent</b>: land on someone else's place and you pay them.</p><p><b>Sets</b>: own every street of one colour and the rent doubles. Then build cottages (evenly), and a tower after four cottages, for much bigger rent.</p><p><b>Payday</b>: collect $200 each time you pass. <b>Headline</b> and <b>Lucky Dip</b> cards can help or hurt.</p><p><b>Lock-up</b>: three doubles in a row or landing on Busted! puts you in. Pay $50, use a card, or try for doubles.</p><p><b>Short of cash?</b> Sell buildings or mortgage places. If you still can't pay, you're bankrupt.</p><p><b>Economics mode</b> adds a bank: borrow (and pay interest plus a tenth back every lap; borrow too much and the bank can call it in), save (and earn interest), keep your credit stars up, watch the Reserve Bank move interest rates, ride property booms and busts, and trade gold.</p><div class='row'><button class='btn small' id='howOk'>Got it</button></div>");
   $("howOk").onclick = () => { closeSheet(); A3.show("ovTitle"); };
   $("shX").onclick = () => { closeSheet(); A3.show("ovTitle"); };
 };

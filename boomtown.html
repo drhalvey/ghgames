@@ -221,7 +221,7 @@
     <div class="sheet" id="sheet" hidden><div class="card" id="sheetCard"></div></div>
   </div>
 
-  <p class="help">Roll the dice and go round the board. Land on a street, train line or power and water that nobody owns and you can buy it, or it goes to auction. Land on someone else's place and you pay them rent. Own every street of one colour to double the rent and build cottages (then a tower) to make it much bigger. Pass Payday to collect $200. Headline and Lucky Dip cards can help or hurt. Three doubles in a row, or landing on Busted!, sends you to the Lock-up: pay $50, use a card, or try to roll doubles. Trade with other players, mortgage places when you need cash, and the last one not bankrupt wins (or the richest when the rounds run out). In Economics mode you can also borrow from the bank (paying interest plus a tenth back every lap, and the bank can call in a loan that grows too big for what you own), save for interest, watch the Reserve Bank change interest rates, ride property booms and busts, and buy gold. Tap any square to see its deed. 🗺️ flips between the 3D table and a flat board. Your game saves by itself.</p>
+  <p class="help">Roll the dice and go round the board. Land on a street, train line or power and water that nobody owns and you can buy it, or it goes to auction. Land on someone else's place and you pay them rent. Own every street of one colour to double the rent and build cottages (then a tower) to make it much bigger. With the skill rules on, you roll three dice and pick which two to move by, and you can build on any street you own for half rent. Pass Payday to collect $200. Headline and Lucky Dip cards can help or hurt. Three doubles in a row, or landing on Busted!, sends you to the Lock-up: pay $50, use a card, or try to roll doubles. Trade with other players, mortgage places when you need cash, and the last one not bankrupt wins (or the richest when the rounds run out). In Economics mode you can also borrow from the bank (paying interest plus a tenth back every lap, and the bank can call in a loan that grows too big for what you own), save for interest, watch the Reserve Bank change interest rates, ride property booms and busts, and buy gold. Tap any square to see its deed. 🗺️ flips between the 3D table and a flat board. Your game saves by itself.</p>
   <div id="lb"></div>
 </div>
 
@@ -389,7 +389,8 @@ var BT = (function () {
       v: 1, mode: opts.mode === "econ" ? "econ" : "classic", lvl: Math.max(1, Math.min(3, opts.lvl || 1)),
       opts: {
         start: opts.start || 1500, auction: opts.auction !== false, parkPot: !!opts.parkPot,
-        rounds: opts.rounds || 0, money: opts.money === "gold" ? "gold" : "credit"
+        rounds: opts.rounds || 0, money: opts.money === "gold" ? "gold" : "credit",
+        buildAny: opts.buildAny !== false, pick3: opts.pick3 !== false
       },
       players: [], props: {}, turn: 0, round: 1, phase: "roll", pending: null,
       dice: [1, 1], doubles: 0, rolled: false, pot: 0, winner: -1, over: false,
@@ -437,7 +438,7 @@ var BT = (function () {
     var pr = G.props[i], sq = SQ[i], o = pr.o, r = 0;
     if (o < 0 || pr.m) return 0;
     if (sq.t === "street") {
-      if (pr.h > 0) r = sq.rent[pr.h];
+      if (pr.h > 0) r = sq.rent[pr.h] * (ownsSet(G, o, sq.g) ? 1 : 0.5);
       else r = sq.rent[0] * (ownsSet(G, o, sq.g) ? 2 : 1);
       r = r * mkt(G);
     } else if (sq.t === "station") {
@@ -448,12 +449,17 @@ var BT = (function () {
     return Math.round(r);
   }
   function groupBuilt(G, g) { return GROUP_SQ[g].some(function (i) { return G.props[i].h > 0; }); }
+  // the streets of a colour that this player owns
+  function mates(G, s, g) { return GROUP_SQ[g].filter(function (j) { return G.props[j].o === s; }); }
+  function ownBuilt(G, s, g) { return mates(G, s, g).some(function (j) { return G.props[j].h > 0; }); }
   function canBuild(G, s, i) {
     var sq = SQ[i], pr = G.props[i];
     if (!sq || sq.t !== "street" || pr.o !== s || pr.h >= 5) return false;
-    if (!ownsSet(G, s, sq.g)) return false;
-    if (GROUP_SQ[sq.g].some(function (j) { return G.props[j].m; })) return false;
-    var min = Math.min.apply(null, GROUP_SQ[sq.g].map(function (j) { return G.props[j].h; }));
+    var full = ownsSet(G, s, sq.g);
+    // with "build on any street", up to 4 cottages without the full set; a tower still needs the set
+    if (!full && !(G.opts.buildAny && pr.h < 4)) return false;
+    if (mates(G, s, sq.g).some(function (j) { return G.props[j].m; })) return false;
+    var min = Math.min.apply(null, mates(G, s, sq.g).map(function (j) { return G.props[j].h; }));
     if (pr.h > min) return false;
     if (pr.h === 4 ? G.towers <= 0 : G.houses <= 0) return false;
     return P(G, s).cash >= houseCost(G, i);
@@ -461,14 +467,14 @@ var BT = (function () {
   function canSell(G, s, i) {
     var sq = SQ[i], pr = G.props[i];
     if (!sq || sq.t !== "street" || pr.o !== s || pr.h <= 0) return false;
-    var max = Math.max.apply(null, GROUP_SQ[sq.g].map(function (j) { return G.props[j].h; }));
+    var max = Math.max.apply(null, mates(G, s, sq.g).map(function (j) { return G.props[j].h; }));
     if (pr.h < max) return false;
     if (pr.h === 5 && G.houses < 4) return false; // need 4 cottages back to break a tower
     return true;
   }
   function canMortgage(G, s, i) {
     var pr = G.props[i]; if (!pr || pr.o !== s || pr.m) return false;
-    var sq = SQ[i]; if (sq.t === "street" && groupBuilt(G, sq.g)) return false;
+    var sq = SQ[i]; if (sq.t === "street" && ownBuilt(G, s, sq.g)) return false;
     return true;
   }
   function canUnmortgage(G, s, i) { var pr = G.props[i]; return pr && pr.o === s && pr.m && P(G, s).cash >= unmortCost(G, i); }
@@ -868,7 +874,30 @@ var BT = (function () {
 
   function doRoll(G) {
     var s = G.turn, p = cur(G);
-    var d = roll(G); G.rolled = true; G.again = d[0] === d[1];
+    if (G.opts.pick3) {
+      var t = [1 + rnd(6), 1 + rnd(6), 1 + rnd(6)];
+      if (G.rig && G.rig.length) { var rr = G.rig.shift(); t = [rr[0], rr[1], rr[2] || 1 + rnd(6)]; }
+      G.rolled = true; G.pending = { t: "pick", s: s, d: t };
+      log(G, p.name + " rolled " + t.join(", ") + " and picks two.", s);
+      ev(G, { k: "dice3", d: t, s: s });
+      return;
+    }
+    moveWith(G, roll(G));
+  }
+  // the two dice that move you (after a normal roll, or after picking two of three)
+  function pickOptions(G, s) {
+    var pd = G.pending; if (!pd || pd.t !== "pick") return [];
+    var d = pd.d, out = [], seen = {};
+    [[0, 1, 2], [0, 2, 1], [1, 2, 0]].forEach(function (c) {
+      var a = d[c[0]], b = d[c[1]], key = Math.min(a, b) + "," + Math.max(a, b);
+      if (seen[key]) return; seen[key] = 1;
+      out.push({ drop: c[2], a: a, b: b, n: a + b, to: (P(G, s).pos + a + b) % 40, dbl: a === b });
+    });
+    return out;
+  }
+  function moveWith(G, d) {
+    var s = G.turn, p = cur(G);
+    G.rolled = true; G.again = d[0] === d[1];
     if (d[0] === d[1]) {
       G.doubles++;
       if (G.doubles >= 3) { log(G, p.name + " rolled three doubles in a row. Too fast! Off to the Lock-up.", s); sendToJail(G, s); G.phase = "end"; G.doubles = 0; return; }
@@ -923,7 +952,7 @@ var BT = (function () {
   // offer: { from, to, give:[sq], get:[sq], cashGive, cashGet, cardGive, cardGet }
   function tradeOk(G, o) {
     if (o.from === o.to || !P(G, o.to) || P(G, o.to).out) return false;
-    var okSide = function (list, s) { return list.every(function (i) { var pr = G.props[i]; return pr && pr.o === s && !(SQ[i].t === "street" && groupBuilt(G, SQ[i].g)); }); };
+    var okSide = function (list, s) { return list.every(function (i) { var pr = G.props[i]; return pr && pr.o === s && (G.opts.buildAny || !(SQ[i].t === "street" && ownBuilt(G, s, SQ[i].g))); }); };
     if (!okSide(o.give || [], o.from) || !okSide(o.get || [], o.to)) return false;
     if ((o.cashGive || 0) < 0 || (o.cashGet || 0) < 0) return false;
     if ((o.cashGive || 0) > P(G, o.from).cash || (o.cashGet || 0) > P(G, o.to).cash) return false;
@@ -988,6 +1017,14 @@ var BT = (function () {
       case "roll":
         if (!myTurn || pd || G.phase !== "roll") return "not now";
         doRoll(G); return "";
+      case "pick":
+        if (!pd || pd.t !== "pick" || pd.s !== s) return "not now";
+        var keep = [0, 1, 2].filter(function (k) { return k !== a.drop; });
+        if (keep.length !== 2) return "pick two dice";
+        var dd = [pd.d[keep[0]], pd.d[keep[1]]]; G.pending = null;
+        G.dice = dd; G.lastRoll = dd[0] + dd[1];
+        ev(G, { k: "dice", d: dd, s: s });
+        moveWith(G, dd); return "";
       case "jailPay": case "jailCard": case "jailRoll":
         if (!pd || pd.t !== "jail" || pd.s !== s) return "not now";
         if (t === "jailPay") {
@@ -1235,9 +1272,11 @@ var BT = (function () {
       if (could.length) { var need = houseCost(G, could[0]) + res - p.cash + 10; if (need > 0) { act(G, s, { t: "withdraw", amt: Math.min(p.save, need * 2) }); return true; } }
     }
     // build on the best set, evenly
-    var builds = BUYABLE.filter(function (i) { return canBuild(G, s, i); });
+    var builds = BUYABLE.filter(function (i) { return canBuild(G, s, i) && (ownsSet(G, s, SQ[i].g) || (p.ai >= 2 && p.cash - houseCost(G, i) > reserve(G, s) * 1.6)); });
     if (builds.length) {
       builds.sort(function (a, b) {
+        var fa = ownsSet(G, s, SQ[a].g) ? 0 : 1, fb = ownsSet(G, s, SQ[b].g) ? 0 : 1;
+        if (fa !== fb) return fa - fb;
         var ga = G.props[a].h, gb = G.props[b].h;
         if (ga !== gb) return ga - gb;
         return (SQ[b].rent[3] / SQ[b].hc) - (SQ[a].rent[3] / SQ[a].hc);
@@ -1275,16 +1314,30 @@ var BT = (function () {
     });
     return done;
   }
+  // what a colour set can earn: the rent with 3 cottages on every street
+  function setPower(G, g) { return Math.round(GROUP_SQ[g].reduce(function (t, i) { return t + SQ[i].rent[3]; }, 0) * mkt(G) * 0.5); }
+  function setsFinished(G, who, gets, gives) {
+    var out = [];
+    gets.forEach(function (i) {
+      if (SQ[i].t !== "street" || out.indexOf(SQ[i].g) >= 0 || ownsSet(G, who, SQ[i].g)) return;
+      var g = SQ[i].g;
+      if (GROUP_SQ[g].every(function (j) { return (G.props[j].o === who && gives.indexOf(j) < 0) || gets.indexOf(j) >= 0; })) out.push(g);
+    });
+    return out;
+  }
   function aiTradeValue(G, s, o) {
     // net value of a deal for player s (positive = good for s)
     var gets = s === o.to ? o.give : o.get, gives = s === o.to ? o.get : o.give;
     var cashIn = s === o.to ? o.cashGive - o.cashGet : o.cashGet - o.cashGive;
     var other = s === o.to ? o.from : o.to;
     var v = cashIn, iGetSet = completesSetFor(G, s, gets, gives), theyGetSet = completesSetFor(G, other, gives, gets);
-    gets.forEach(function (i) { v += setValueFor(G, s, i) * (G.props[i].m ? 0.6 : 1); });
-    gives.forEach(function (i) { v -= setValueFor(G, s, i) * (G.props[i].m ? 0.6 : 1); });
-    // handing someone a whole set is dangerous, unless I get one too
-    if (theyGetSet) gives.forEach(function (i) { if (SQ[i].t === "street") v -= SQ[i].price * (iGetSet ? 0.4 : 1.6); });
+    gets.forEach(function (i) { v += setValueFor(G, s, i) * (G.props[i].m ? 0.6 : 1) + G.props[i].h * houseCost(G, i) * 0.8; });
+    gives.forEach(function (i) { v -= setValueFor(G, s, i) * (G.props[i].m ? 0.6 : 1) + G.props[i].h * houseCost(G, i); });
+    // handing someone a whole set is dangerous, unless I get one too: then compare how much each set can earn
+    if (theyGetSet && iGetSet) {
+      v = cashIn + setsFinished(G, s, gets, gives).reduce(function (t, g) { return t + setPower(G, g); }, 0) - setsFinished(G, other, gives, gets).reduce(function (t, g) { return t + setPower(G, g); }, 0) * 1.1;
+      gets.forEach(function (i) { v += G.props[i].h * houseCost(G, i) * 0.8; }); gives.forEach(function (i) { v -= G.props[i].h * houseCost(G, i); });
+    } else if (theyGetSet) gives.forEach(function (i) { if (SQ[i].t === "street") v -= SQ[i].price * 1.6; });
     v += ((s === o.to ? o.cardGive - o.cardGet : o.cardGet - o.cardGive) || 0) * 40;
     return v;
   }
@@ -1304,13 +1357,13 @@ var BT = (function () {
       var sqs = GROUP_SQ[g], mine = sqs.filter(function (i) { return G.props[i].o === s; });
       if (mine.length !== sqs.length - 1) continue;
       var miss = sqs.filter(function (i) { return G.props[i].o !== s; })[0], o = G.props[miss].o;
-      if (o < 0 || P(G, o).out || groupBuilt(G, g)) continue;
+      if (o < 0 || P(G, o).out || (!G.opts.buildAny && groupBuilt(G, g))) continue;
       var key = s + ":" + miss;
       if (G.noDeal[key] && G.round - G.noDeal[key] < 3) continue;
       var tries = G.tries[key] || 0;
       // 1) a swap that finishes a set for both of us
       var swap = BUYABLE.filter(function (j) {
-        if (G.props[j].o !== s || SQ[j].t !== "street" || groupBuilt(G, SQ[j].g) || SQ[j].g === g) return false;
+        if (G.props[j].o !== s || SQ[j].t !== "street" || (!G.opts.buildAny && ownBuilt(G, s, SQ[j].g)) || SQ[j].g === g) return false;
         return completesSetFor(G, o, [j], [miss]);
       }).sort(function (a, b) { return SQ[a].price - SQ[b].price; });
       var offer;
@@ -1324,7 +1377,7 @@ var BT = (function () {
         if (cash < SQ[miss].price * 1.2) {
           // add a spare street that doesn't help anyone finish a set
           var sweet = BUYABLE.filter(function (j) {
-            return G.props[j].o === s && SQ[j].t === "street" && SQ[j].g !== g && !groupBuilt(G, SQ[j].g) && !ownsSet(G, s, SQ[j].g) && !completesSetFor(G, o, [j], []);
+            return G.props[j].o === s && SQ[j].t === "street" && SQ[j].g !== g && (G.opts.buildAny || !ownBuilt(G, s, SQ[j].g)) && !ownsSet(G, s, SQ[j].g) && !completesSetFor(G, o, [j], []);
           }).sort(function (a, b) { return SQ[b].price - SQ[a].price; });
           if (sweet.length) offer.give = [sweet[0]];
         }
@@ -1335,9 +1388,57 @@ var BT = (function () {
     }
     return null;
   }
+  function findDeals(G, s) {
+    var out = [], p = P(G, s);
+    G.players.forEach(function (q, o) {
+      if (o === s || q.out) return;
+      for (var g in GROUPS) {
+        var sqs = GROUP_SQ[g]; if (ownsSet(G, s, g) || (!G.opts.buildAny && ownBuilt(G, o, g))) continue;
+        var need = sqs.filter(function (i) { return G.props[i].o !== s; });
+        if (!need.length || !need.every(function (i) { return G.props[i].o === o; })) continue;
+        // something of mine that finishes a set for them
+        var swaps = BUYABLE.filter(function (j) { return G.props[j].o === s && SQ[j].t === "street" && SQ[j].g !== g && (G.opts.buildAny || !ownBuilt(G, s, SQ[j].g)) && completesSetFor(G, o, [j], need); });
+        if (swaps.length) {
+          var j = swaps.sort(function (a, b) { return SQ[a].price - SQ[b].price; })[0];
+          var bld = function (i) { return G.props[i].h * houseCost(G, i); };
+          var diff = setPower(G, g) - setPower(G, SQ[j].g) + need.reduce(function (t, i) { return t + bld(i); }, 0) - bld(j);
+          diff = diff > 0 ? diff * 1.15 + 40 : diff * 0.85 + 40;
+          var cg = diff > 0 ? Math.min(p.cash, Math.round(diff / 10) * 10) : 0, ct = diff < 0 ? Math.min(q.cash, Math.round(-diff / 10) * 10) : 0;
+          out.push({ kind: "swap", g: g, o: { from: s, to: o, give: [j], get: need, cashGive: cg, cashGet: ct, cardGive: 0, cardGet: 0 } });
+        } else if (need.length === 1) {
+          var cash = Math.min(p.cash, Math.round(priceOf(G, need[0]) * 1.8 / 10) * 10);
+          if (cash > 0) out.push({ kind: "cash", g: g, o: { from: s, to: o, give: [], get: need, cashGive: cash, cashGet: 0, cardGive: 0, cardGet: 0 } });
+        }
+      }
+    });
+    return out.filter(function (d) { return tradeOk(G, d.o); }).sort(function (a, b) { return (a.kind === "swap" ? 0 : 1) - (b.kind === "swap" ? 0 : 1); });
+  }
+  // how good is landing on square q for player s (for picking dice)
+  function landScore(G, s, q, n) {
+    var sq = SQ[q], p = P(G, s);
+    if (sq.t === "street" || sq.t === "station" || sq.t === "utility") {
+      var pr = G.props[sq.i];
+      if (pr.o === s) return 5;
+      if (pr.o < 0) { var v = setValueFor(G, s, sq.i), pr2 = priceOf(G, sq.i); return p.cash - pr2 > reserve(G, s) * 0.5 ? 20 + (v - pr2) * 0.5 : 0; }
+      if (pr.m || P(G, pr.o).out) return 0;
+      return -rentOf(G, sq.i, n);
+    }
+    if (sq.t === "tax") return -sq.amt;
+    if (sq.t === "gotojail") return dangerRent(G, s) > 300 ? 40 : -60;
+    if (sq.t === "news" || sq.t === "lucky") return 5;
+    return 0;
+  }
+  function aiPick(G, s) {
+    var opts = pickOptions(G, s), lv = P(G, s).ai;
+    if (lv === 1 && Math.random() < 0.6) return opts[rnd(opts.length)];
+    var best = null, bs = -1e9;
+    opts.forEach(function (o) { var sc = landScore(G, s, o.to, o.n) + (o.dbl && G.doubles < 2 ? 15 : 0) + (lv === 3 ? 0 : Math.random() * 20); if (sc > bs) { bs = sc; best = o; } });
+    return best;
+  }
   // one step of thinking for computer player s; returns the action taken (or null)
   function aiStep(G, s) {
     var p = P(G, s), pd = G.pending, lv = p.ai;
+    if (pd && pd.t === "pick" && pd.s === s) { act(G, s, { t: "pick", drop: aiPick(G, s).drop }); return "pick"; }
     if (pd && pd.t === "debt" && pd.s === s) {
       if (p.cash >= pd.amt) { act(G, s, { t: "payDebt" }); return "pay"; }
       if (liquid(G, s) + (G.E ? creditLimit(G, s) : 0) < pd.amt) { act(G, s, { t: "bankrupt" }); return "bankrupt"; }
@@ -1388,7 +1489,7 @@ var BT = (function () {
     canBuild: canBuild, canSell: canSell, canMortgage: canMortgage, canUnmortgage: canUnmortgage, liquid: liquid, netWorth: netWorth,
     loanRate: loanRate, saveRate: saveRate, creditLimit: creditLimit, creditAvail: creditAvail, bankCapacity: bankCapacity,
     totalLoans: totalLoans, goldBuy: goldBuy, goldSell: goldSell, tradeOk: tradeOk, tradeText: tradeText, aiTradeValue: aiTradeValue,
-    groupBuilt: groupBuilt, countOwned: countOwned, securedCap: securedCap, serviceCap: serviceCap, incomeOf: incomeOf, loanPayment: loanPayment, lvrOf: lvrOf, riskPrem: riskPrem, mkt: mkt, dangerRent: dangerRent, collateral: collateral, GROUP_OF: function (i) { return SQ[i].g; }
+    groupBuilt: groupBuilt, ownBuilt: ownBuilt, pickOptions: pickOptions, findDeals: findDeals, setPower: setPower, countOwned: countOwned, securedCap: securedCap, serviceCap: serviceCap, incomeOf: incomeOf, loanPayment: loanPayment, lvrOf: lvrOf, riskPrem: riskPrem, mkt: mkt, dangerRent: dangerRent, collateral: collateral, GROUP_OF: function (i) { return SQ[i].g; }
   };
 })();
 if (typeof module !== "undefined") module.exports = BT;
@@ -1413,7 +1514,7 @@ const sqCol = i => SQ[i].g && GROUPS[SQ[i].g] ? GROUPS[SQ[i].g].col : SQ[i].t ==
 const S = A3.save(SAVE_KEY, {
   stats: { games: 0, wins: 0, best: 0, online: 0 },
   seen: {}, lessons: true, advice: true, fast: false, view: "3d",
-  setup: { mode: "classic", lvl: 1, money: "credit", foes: 3, ai: 2, rounds: 0, auction: true, parkPot: false, start: 1500, tok: "roo", name: "" },
+  setup: { mode: "classic", lvl: 1, money: "credit", foes: 3, ai: 2, rounds: 0, auction: true, parkPot: false, start: 1500, tok: "roo", name: "", buildAny: true, pick3: true },
   game: null
 });
 function store() { A3.store(SAVE_KEY, S); }
@@ -1806,6 +1907,7 @@ function playNext(dt) {
   idleSynced = false;
   const fast = S.fast ? 0.55 : 1;
   switch (e.k) {
+    case "dice3": A3.sfx("click"); cam.focus = e.s; if (!isMine(e.s)) toast(G.players[e.s].name + " rolled " + e.d.join(", ") + " and is picking two", 1400); break;
     case "dice": throwDice(e.d, e.s); cam.focus = e.s; busy = 1.0 * fast; showDiceMsg(e); break;
     case "move": {
       const t = tokens[e.s]; if (!t) break;
@@ -1935,6 +2037,17 @@ function renderBar(force) {
     bb.appendChild(btn("Buy " + M(pd.price), "", () => doAct({ t: "buy" }), anim || p.cash < pd.price));
     bb.appendChild(btn(G.opts.auction ? "Auction it" : "No thanks", "alt", () => doAct({ t: "decline" }), anim));
     bb.appendChild(btn("Deed", "alt small", () => showDeed(pd.i)));
+  } else if (pd.t === "pick") {
+    const fc = n => "⚀⚁⚂⚃⚄⚅"[n - 1];
+    msg.innerHTML = hot + "You rolled <span style='font-size:22px'>" + pd.d.map(fc).join(" ") + "</span>. Pick two dice to move:";
+    BT.pickOptions(G, w).forEach(o => {
+      const q = SQ[o.to], pr = q.i != null ? G.props[q.i] : null;
+      let tag = "";
+      if (pr && pr.o >= 0 && pr.o !== w && !pr.m) tag = " (rent " + M(BT.rentOf(G, q.i, o.n)) + ")";
+      else if (pr && pr.o < 0) tag = " (for sale)";
+      else if (pr && pr.o === w) tag = " (yours)";
+      bb.appendChild(btn(o.a + "+" + o.b + " → " + esc(q.name) + tag + (o.dbl ? " · doubles" : ""), pr && pr.o >= 0 && pr.o !== w && !pr.m ? "pink small" : "small", () => doAct({ t: "pick", drop: o.drop }), anim));
+    });
   } else if (pd.t === "jail") {
     msg.innerHTML = hot + "You're in the Lock-up (try " + p.jail + " of 3).";
     bb.appendChild(btn("Pay $50", "", () => doAct({ t: "jailPay" }), anim || p.cash < 50));
@@ -1972,7 +2085,8 @@ function deedHtml(i) {
     rows = "<tr><td>Rent</td><td>" + M(r[0]) + "</td></tr><tr><td>Whole set, no buildings</td><td>" + M(r[0] * 2) + "</td></tr>" +
       [1, 2, 3, 4].map(k => "<tr><td>With " + k + " cottage" + (k > 1 ? "s" : "") + "</td><td>" + M(r[k]) + "</td></tr>").join("") +
       "<tr><td>With a tower</td><td>" + M(r[5]) + "</td></tr><tr><td>Cottages cost</td><td>" + M(G ? BT.houseCost(G, i) : s.hc) + " each</td></tr>" +
-      "<tr><td>Tower costs</td><td>4 cottages + " + M(G ? BT.houseCost(G, i) : s.hc) + "</td></tr>";
+      "<tr><td>Tower costs</td><td>4 cottages + " + M(G ? BT.houseCost(G, i) : s.hc) + "</td></tr>" +
+      (G && G.opts.buildAny ? "<tr><td colspan='2' style='font-size:12px'>Building without the whole set earns half these rents.</td></tr>" : "");
   } else if (s.t === "station") rows = "<tr><td>Rent with 1 line</td><td>$25</td></tr><tr><td>With 2 lines</td><td>$50</td></tr><tr><td>With 3 lines</td><td>$100</td></tr><tr><td>With all 4</td><td>$200</td></tr>";
   else rows = "<tr><td>Own 1: rent is</td><td>4 × dice</td></tr><tr><td>Own both: rent is</td><td>10 × dice</td></tr>";
   rows += "<tr><td>Mortgage value</td><td>" + M(BT.mortVal(G, i)) + "</td></tr>";
@@ -2027,6 +2141,7 @@ function showPlaces() {
     h += "</div>";
   }
   if (!myTurnFree) h += "<p class='help'>You can build, sell and mortgage on your own turn.</p>";
+  else if (G.opts.buildAny) h += "<div class='tip'>You can build on any street you own, up to 4 cottages. Without the whole colour set, buildings earn half rent; with the set they earn full rent and you can add a tower. Build evenly on the streets of a colour you own. Selling gives back half the cost. Mortgaging gives you half the price, but you collect no rent there until you pay it back plus 10%.</div>";
   else h += "<div class='tip'>Own every street of a colour to build. Build evenly: one cottage on each street before a second. Four cottages then a tower. Selling gives back half the cost. Mortgaging gives you half the price, but you collect no rent there until you pay it back plus 10%.</div>";
   sheet(h, "places");
   $("sheetCard").querySelectorAll("button[data-a]").forEach(b => b.onclick = () => { if (doAct({ t: b.dataset.a, i: +b.dataset.i })) setTimeout(showPlaces, 60); });
@@ -2038,7 +2153,7 @@ function showTrade() {
   const s = actor(); if (s < 0 || s !== G.turn || G.pending) return;
   const others = G.players.map((p, k) => k).filter(k => k !== s && !G.players[k].out);
   if (!TR || TR.from !== s || !others.includes(TR.to)) TR = { from: s, to: others[0], give: [], get: [], cashGive: 0, cashGet: 0, cardGive: 0, cardGet: 0 };
-  const tradable = k => BT.BUYABLE.filter(i => G.props[i].o === k && !(SQ[i].t === "street" && BT.groupBuilt(G, SQ[i].g)));
+  const tradable = k => BT.BUYABLE.filter(i => G.props[i].o === k && (G.opts.buildAny || !(SQ[i].t === "street" && BT.ownBuilt(G, k, SQ[i].g))));
   const list = (k, arr, key) => tradable(k).map(i => '<div class="prow pick' + (arr.includes(i) ? " on" : "") + '" data-k="' + key + '" data-i="' + i + '"><span class="sw" style="background:' + sqCol(i) + '"></span><div class="tx">' + esc(SQ[i].name) + "<small>" + M(SQ[i].price) + (G.props[i].m ? " · mortgaged" : "") + "</small></div></div>").join("") || "<p class='help'>Nothing to trade.</p>";
   const P1 = G.players[s], P2 = G.players[TR.to];
   let h = "<h3>🤝 Make a deal</h3><div class='seg' id='trWho'>" + others.map(k => '<button data-k="' + k + '" class="' + (k === TR.to ? "on" : "") + '">' + tokEm(G.players[k].tok) + " " + esc(G.players[k].name) + "</button>").join("") + "</div>";
@@ -2046,12 +2161,18 @@ function showTrade() {
     "<div class='amt'>Cash <input type='number' min='0' step='10' id='trCG' value='" + TR.cashGive + "'>" + (P1.free.length ? " <label><input type='checkbox' id='trFG'" + (TR.cardGive ? " checked" : "") + "> Lock-up card</label>" : "") + "</div></div>";
   h += "<div><p><b>You get from " + esc(P2.name) + "</b> (cash " + M(P2.cash) + ")</p>" + list(TR.to, TR.get, "get") +
     "<div class='amt'>Cash <input type='number' min='0' step='10' id='trCT' value='" + TR.cashGet + "'>" + (P2.free.length ? " <label><input type='checkbox' id='trFT'" + (TR.cardGet ? " checked" : "") + "> Lock-up card</label>" : "") + "</div></div></div>";
-  h += "<p class='help'>Streets in a colour set with buildings can't be traded until the buildings are sold.</p><p id='trErr' style='color:#ff9a9a'></p><div class='row'><button class='btn small' id='trSend'>Offer this deal</button></div>";
+  h += "<p class='help'>" + (G.opts.buildAny ? "Buildings go with the street when you trade it." : "Streets in a colour set with buildings can't be traded until the buildings are sold.") + " Deals where you both finish a colour set are the ones people say yes to.</p><p id='trErr' style='color:#ff9a9a'></p><div class='row'><button class='btn alt small' id='trFind'>💡 Find a deal</button><button class='btn small' id='trSend'>Offer this deal</button></div><div id='trIdeas'></div>";
   sheet(h, "trade");
   const card = $("sheetCard");
   card.querySelectorAll("#trWho button").forEach(b => b.onclick = () => { TR.to = +b.dataset.k; TR.get = []; TR.cashGet = 0; TR.cardGet = 0; showTrade(); });
   card.querySelectorAll(".prow.pick").forEach(r => r.onclick = () => { const arr = TR[r.dataset.k], i = +r.dataset.i, k = arr.indexOf(i); if (k >= 0) arr.splice(k, 1); else arr.push(i); r.classList.toggle("on"); });
   const read = () => { TR.cashGive = Math.max(0, Math.floor(+$("trCG").value || 0)); TR.cashGet = Math.max(0, Math.floor(+$("trCT").value || 0)); TR.cardGive = $("trFG") && $("trFG").checked ? 1 : 0; TR.cardGet = $("trFT") && $("trFT").checked ? 1 : 0; };
+  $("trFind").onclick = () => {
+    A3.sfx("click");
+    const ideas = BT.findDeals(G, s);
+    $("trIdeas").innerHTML = ideas.length ? ideas.slice(0, 5).map((d, k) => "<div class='room' data-d='" + k + "'>" + (d.kind === "swap" ? "🔁 " : "💰 ") + esc(G.players[d.o.to].name) + ": " + esc(BT.tradeText(G, d.o)) + "<small>" + (d.kind === "swap" ? "you both finish a set" : "you finish a set") + "</small></div>").join("") : "<p class='help'>No set-finishing deals right now. You need most of a colour set, with the rest owned by one other player.</p>";
+    $("trIdeas").querySelectorAll(".room").forEach(el => el.onclick = () => { const d = ideas[+el.dataset.d].o; TR = { from: s, to: d.to, give: d.give.slice(), get: d.get.slice(), cashGive: d.cashGive, cashGet: d.cashGet, cardGive: 0, cardGet: 0 }; showTrade(); });
+  };
   $("trSend").onclick = () => {
     read();
     const o = { from: s, to: TR.to, give: TR.give, get: TR.get, cashGive: TR.cashGive, cashGet: TR.cashGet, cardGive: TR.cardGive, cardGet: TR.cardGet };
@@ -2502,6 +2623,8 @@ function setupHtml(o, opts) {
   if (opts.online) h += "<label>Computer players are</label>" + seg("ai", [[1, "Easy"], [2, "Normal"], [3, "Hard"]]);
   h += "<label>Game length</label>" + seg("rounds", [[0, "Last one standing"], [15, "Quick (15 rounds)"], [30, "30 rounds"], [50, "50 rounds"]]);
   h += "<label>Starting cash</label>" + seg("start", [[1000, "$1,000"], [1500, "$1,500"], [2000, "$2,000"]]);
+  if (o.buildAny == null) o.buildAny = true; if (o.pick3 == null) o.pick3 = true;
+  h += "<label>Skill rules (less luck)</label>" + seg("pick3", [[true, "Pick your move", "Roll 3 dice, choose 2"], [false, "Normal dice", "Roll 2, no choice"]]) + seg("buildAny", [[true, "Build on any street", "Half rent without the set"], [false, "Full set to build", "The familiar rule"]]);
   h += "<label>House rules</label>" + seg("auction", [[true, "Auctions on"], [false, "No auctions"]]) + seg("parkPot", [[false, "Beach Day is just a rest"], [true, "Fines go to Beach Day"]]);
   return h;
 }
@@ -2560,7 +2683,7 @@ $("bGo").onclick = () => {
     players = seats.map((p, k) => ({ name: p.kind === "ai" ? AI_NAMES[k] : cleanName(p.name || "Player " + (k + 1)), tok: p.tok, kind: p.kind, ai: o.ai }));
   }
   store();
-  const g = BT.newGame({ mode: o.mode, lvl: o.lvl, money: o.money, start: o.start, auction: o.auction, parkPot: o.parkPot, rounds: o.rounds, players });
+  const g = BT.newGame({ mode: o.mode, lvl: o.lvl, money: o.money, start: o.start, auction: o.auction, parkPot: o.parkPot, rounds: o.rounds, buildAny: o.buildAny !== false, pick3: o.pick3 !== false, players });
   startLocal(g, players.map((p, k) => k).filter(k => players[k].kind === "human"));
 };
 $("bSolo").onclick = () => { A3.sfx("click"); openSetup("solo"); };
@@ -2570,7 +2693,7 @@ $("bCont").onclick = () => { A3.sfx("click"); const g = S.game; if (!g) return; 
 $("bHow").onclick = () => {
   A3.hide("ovTitle");
   G = null;
-  sheet("<h3>How to play Boomtown</h3><p>Everyone starts with the same cash. Take turns to roll two dice and move round the board.</p><p><b>Buy</b> a street, train line or utility nobody owns, or let it go to auction. <b>Rent</b>: land on someone else's place and you pay them.</p><p><b>Sets</b>: own every street of one colour and the rent doubles. Then build cottages (evenly), and a tower after four cottages, for much bigger rent.</p><p><b>Payday</b>: collect $200 each time you pass. <b>Headline</b> and <b>Lucky Dip</b> cards can help or hurt.</p><p><b>Lock-up</b>: three doubles in a row or landing on Busted! puts you in. Pay $50, use a card, or try for doubles.</p><p><b>Short of cash?</b> Sell buildings or mortgage places. If you still can't pay, you're bankrupt.</p><p><b>Economics mode</b> adds a bank: borrow (and pay interest plus a tenth back every lap; borrow too much and the bank can call it in), save (and earn interest), keep your credit stars up, watch the Reserve Bank move interest rates, ride property booms and busts, and trade gold.</p><div class='row'><button class='btn small' id='howOk'>Got it</button></div>");
+  sheet("<h3>How to play Boomtown</h3><p>Everyone starts with the same cash. Take turns to roll two dice and move round the board.</p><p><b>Buy</b> a street, train line or utility nobody owns, or let it go to auction. <b>Rent</b>: land on someone else's place and you pay them.</p><p><b>Sets</b>: own every street of one colour and the rent doubles. Then build cottages (evenly), and a tower after four cottages, for much bigger rent.</p><p><b>Skill rules</b> (switch them off in the setup if you like): <b>Pick your move</b> rolls three dice and you choose which two to move by, so you can dodge big rents or aim for places you want. <b>Build on any street</b> lets you build cottages without the whole set, for half rent.</p><p><b>Payday</b>: collect $200 each time you pass. <b>Headline</b> and <b>Lucky Dip</b> cards can help or hurt.</p><p><b>Lock-up</b>: three doubles in a row or landing on Busted! puts you in. Pay $50, use a card, or try for doubles.</p><p><b>Short of cash?</b> Sell buildings or mortgage places. If you still can't pay, you're bankrupt.</p><p><b>Economics mode</b> adds a bank: borrow (and pay interest plus a tenth back every lap; borrow too much and the bank can call it in), save (and earn interest), keep your credit stars up, watch the Reserve Bank move interest rates, ride property booms and busts, and trade gold.</p><div class='row'><button class='btn small' id='howOk'>Got it</button></div>");
   $("howOk").onclick = () => { closeSheet(); A3.show("ovTitle"); };
   $("shX").onclick = () => { closeSheet(); A3.show("ovTitle"); };
 };
@@ -2712,7 +2835,7 @@ function sayHello() { helloAt = Date.now(); bc("hello", { id: MYID, name: cleanN
 async function makeRoom(pub, code, opts) {
   A3.sfx("click"); ON.name = cleanName($("onName").value || ON.name);
   const o = Object.assign({}, S.setup);
-  ROOM.pub = pub; ROOM.started = false; ROOM.opts = opts || { mode: o.mode, lvl: o.lvl, money: o.money, ai: o.ai, rounds: o.rounds, start: o.start, auction: o.auction, parkPot: o.parkPot };
+  ROOM.pub = pub; ROOM.started = false; ROOM.opts = opts || { mode: o.mode, lvl: o.lvl, money: o.money, ai: o.ai, rounds: o.rounds, start: o.start, auction: o.auction, parkPot: o.parkPot, buildAny: o.buildAny !== false, pick3: o.pick3 !== false };
   ROOM.seats = [{ id: MYID, name: ON.name, tok: ON.tok, kind: "human" }];
   if (!(await openRoom(code || newCode(), true))) return;
   NET = { mode: "host" }; saveNet();
@@ -2833,7 +2956,7 @@ $("lobGo").onclick = () => {
   if (!ROOM.host || ROOM.seats.length < 2) return;
   A3.sfx("win");
   const o = ROOM.opts;
-  const g = BT.newGame({ mode: o.mode, lvl: o.lvl, money: o.money, start: o.start, auction: o.auction, parkPot: o.parkPot, rounds: o.rounds,
+  const g = BT.newGame({ mode: o.mode, lvl: o.lvl, money: o.money, start: o.start, auction: o.auction, parkPot: o.parkPot, rounds: o.rounds, buildAny: o.buildAny !== false, pick3: o.pick3 !== false,
     players: ROOM.seats.map(p => ({ name: p.name, tok: p.tok, kind: p.kind === "ai" ? "ai" : p.id === MYID ? "human" : "remote", ai: o.ai, id: p.id })) });
   ROOM.started = true; broadcastLobby();
   G = g; NET = { mode: "host" }; mineLocal = [0]; overShown = false; lastSeq = 0;

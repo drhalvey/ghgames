@@ -447,7 +447,7 @@ h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 4px;colo
       <p>📡 <b>EW officer:</b> watch the radar scope. C chaff beats radar missiles from sites, X flares beat heat missiles from fighters, J jammer hides you (it gets hot), V launches a decoy drone. Fire them when the missile is close, not too early. These keys work from any station.</p>
       <p>🎯 <b>Tail gunner:</b> aim with the mouse or arrows, click or Space to fire at fighters behind you. Aim at the red dashed circle.</p>
       <p>On phones and tablets use the stick on the left and the buttons on the right.</p>
-      <p>🎞 <b>Real 1958 sounds:</b> the klaxon, jet engine starts, engine roar, teleprinter and crew calls come from the US Air Force film <i>Power of Decision</i> (1958), which is public domain.</p>
+      <p>🎞 <b>Real 1958 sounds:</b> the klaxon, jet engine starts, engine roar, teleprinter and crew calls come from the US Air Force film <i>Power of Decision</i> (1958), which is public domain. Newer sounds (the fighter pass, .50-cal guns, missile launch, cockpit drone, flyby and the tanker and navigator radio calls) come from public-domain US government films: <i>The Rear Gunner</i> (1943), <i>Leading From Strength</i> (1962), <i>TAC on Target</i> (1962), <i>The Indispensables</i> and <i>The Strength of SAC</i> (1966).</p>
       <p>🚀 <b>Missile silo crew:</b> you command a 1962 Titan I crew underground. Walk with the arrows, WASD or the stick, and use E, Enter or the big button at each glowing ring. Some jobs say HOLD: keep the button held down. When the klaxon sounds, go to the red phone to copy and check the message. In the launch sequence, pick the missile your orders named (keys 1, 2, 3), press VENT if the tank pressure goes high, and turn your key exactly when the deputy says "Turn!".</p>
     </div>
     <button class="big grey" id="btnHowBack">BACK</button>
@@ -573,7 +573,11 @@ function sfxLoad(name){
     .then(function(buf){ SFX[name] = buf; return buf; }).catch(function(){ return null; });
   return SFXP[name];
 }
-function sfxPreload(){ ["klaxon","engine-start","engine-start-2","engine-roar-loop","takeoff-roar","teletype","command-count","crew-30-seconds","crew-pdi","crew-bombs-away"].forEach(sfxLoad); }
+function sfxPreload(){ ["klaxon","engine-start","engine-start-2","engine-roar-loop","takeoff-roar","teletype","command-count","crew-30-seconds","crew-pdi","crew-bombs-away","flyby-low","cockpit-drone-loop","gun-50cal","fighter-pass","missile-launch","refuel-contact","radio-1","radio-2","radio-3","radio-4","radio-6"].forEach(sfxLoad); }
+/* play two voice calls back to back (crewCall stops the one before, so this chains them) */
+function crewSeq(a, b, gap, delay){ if (S.mute || !S.voice) return false; if (!SFX[a]){ sfxLoad(a); sfxLoad(b); return crewCall(b, delay); }
+  var v = sfxPlay(a, { vol:1, at:delay||0 }); if (!v) return false; if (sfxVoice) try { sfxVoice.s.stop(); } catch(e){} sfxVoice = v;
+  setTimeout(function(){ if (sfxVoice===v) crewCall(b, 0); }, ((delay||0) + SFX[a].duration + (gap||0.4))*1000); return true; }
 var sfxVoice = null;
 function crewCall(name, delay){ // a real 1958 crew or command-post call, as long as voices are on
   if (S.mute || !S.voice) return false; if (!SFX[name]){ sfxLoad(name); return false; }
@@ -614,6 +618,8 @@ function engineSet(level, inside){
     eng.rf = AC.createBiquadFilter(); eng.rf.type = "lowpass"; eng.rf.frequency.value = 3000; eng.rf.connect(master);
     eng.roar = sfxPlay("engine-roar-loop", { vol:0, loop:true, dest:eng.rf, off:Math.random()*10 });
   } else if (!eng.roar) sfxLoad("engine-roar-loop");
+  if (!eng.drone && SFX["cockpit-drone-loop"]){ eng.drone = sfxPlay("cockpit-drone-loop", { vol:0, loop:true, off:Math.random()*8 }); }
+  if (eng.drone) eng.drone.g.gain.setTargetAtTime(inside ? level*0.45 : 0, t, 0.3);
   var R = !!eng.roar;
   if (R){ eng.roar.g.gain.setTargetAtTime(level*(inside?0.5:0.85), t, 0.25); eng.roar.s.playbackRate.setTargetAtTime(0.82+level*0.3, t, 0.4); eng.rf.frequency.setTargetAtTime(inside?900+level*900:2200+level*3000, t, 0.2); }
   eng.g.gain.setTargetAtTime(level*(inside?0.28:0.42)*(R?0.45:1), t, 0.2);
@@ -623,7 +629,7 @@ function engineSet(level, inside){
   eng.wh.frequency.setTargetAtTime(700+level*900, t, 0.3);
   eng.wg.gain.setTargetAtTime(level*0.012, t, 0.3);
 }
-function engineStop(){ if (!eng) return; try { eng.src.stop(); eng.hum.stop(); eng.wh.stop(); if (eng.roar) eng.roar.s.stop(); } catch(e){} eng=null; }
+function engineStop(){ if (!eng) return; try { eng.src.stop(); eng.hum.stop(); eng.wh.stop(); if (eng.roar) eng.roar.s.stop(); if (eng.drone) eng.drone.s.stop(); } catch(e){} eng=null; }
 function klaxon(on){
   if (!audio()) return;
   if (on && !klax){
@@ -652,7 +658,10 @@ function boom(big){
   var g=AC.createGain(); g.gain.setValueAtTime(big?1.2:0.5,t); g.gain.exponentialRampToValueAtTime(0.001,t+(big?6:1.4));
   s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+(big?6.2:1.5));
 }
-function gunSfx(cannon){ burst(cannon?0.12:0.07, cannon?300:900, cannon?0.32:0.18, 1.2); }
+var gunT = 0;
+function gunSfx(cannon){ // real .50-cal from "The Rear Gunner" (1943) under the synth crack
+  if (!cannon && AC && SFX["gun-50cal"]){ if (AC.currentTime - gunT > 0.5){ gunT = AC.currentTime; sfxPlay("gun-50cal", { vol:0.55, off:Math.random()*0.4, dur:0.55, rate:0.95+Math.random()*0.1 }); } burst(0.05, 900, 0.08, 1.2); return; }
+  burst(cannon?0.12:0.07, cannon?300:900, cannon?0.32:0.18, 1.2); }
 function popSfx(){ burst(0.18, 1800, 0.22, 2); beep(240,0.12,0.05,"triangle"); }
 function missileWarn(){ if (warnT) return; warnT = setInterval(function(){ if (!G.paused) beep(1250,0.07,0.06); }, 140); }
 function missileWarnOff(){ if (warnT){ clearInterval(warnT); warnT=null; } }
@@ -1625,7 +1634,7 @@ function updateTakeoff(dt){
     if (kts > 130 && !G.pullHint){ G.pullHint = true; banner("ROTATE!", TOUCH ? "Push the stick up or tap PULL UP" : "Press the up arrow to pull up", 2000); if (TOUCH) setAct("PULL UP", function(){ G.pull = 1; }); }
     if (G.pull) climb = 1;
     if (kts > 140 && climb > 0.2){ P.pitch = Math.min(P.pitch + dt*0.25, 7*D2R); }
-    if (P.pitch > 4*D2R && kts > 145){ P.ground = false; setAct(null); radio("<b>Co-pilot:</b> We're airborne. Gear up.", null, "Airborne. Gear up."); }
+    if (P.pitch > 4*D2R && kts > 145){ P.ground = false; setAct(null); sfxPlay("flyby-low", { vol:0.5 }); radio("<b>Co-pilot:</b> We're airborne. Gear up.", null, "Airborne. Gear up."); }
     if (P.pos.z < -2950){
       if (real()){ return endMission(false, "The bomber ran off the end of the runway. Pull up at 140 knots next time."); }
       P.ground = false; P.pitch = 8*D2R;
@@ -1695,12 +1704,12 @@ function updateRefuel(dt){
   // box
   var bx = real() ? [2.6,2.2,3.6] : [5.5,4.2,7];
   var inBox = !G.refDone && Math.abs(rel.x)<bx[0] && Math.abs(rel.y)<bx[1] && Math.abs(rel.z)<bx[2];
-  if (inBox && !G.inContact){ G.inContact = true; radio("<b>Boomer:</b> Contact! Fuel flowing.", "g", "Contact."); beep(880,0.15,0.08,"sine"); }
+  if (inBox && !G.inContact){ G.inContact = true; var rc = crewCall("refuel-contact", 0.2); radio("<b>Boomer:</b> Contact! Fuel flowing.", "g", rc?null:"Contact."); beep(880,0.15,0.08,"sine"); }
   var outBox = Math.abs(rel.x)>bx[0]*1.4 || Math.abs(rel.y)>bx[1]*1.4 || Math.abs(rel.z)>bx[2]*1.4;
   if (outBox && G.inContact && !G.refDone){ G.inContact = false; G.stats.disc++; radio("<b>Boomer:</b> Disconnect. Come back in.", "r", "Disconnect."); }
   if (G.inContact){ P.fuel = Math.min(100, P.fuel + (real()?2.6:4.2)*dt); if (P.fuel >= 100){ G.refDone = true; G.inContact = false; G.stats.refuelT = G.t;
       G.sc.refuel = Math.max(0, Math.round(500 - G.t*5 - G.stats.disc*40));
-      radio("<b>Boomer:</b> You're full. Disconnecting. Good hunting!", "g", "You're full. Good hunting."); banner("TANKS FULL", "Now check your orders", 2000); objective("Check the go code from headquarters");
+      var rd = crewSeq("radio-2", "radio-1", 0.3); radio("<b>Boomer:</b> You're full. Disconnecting. Good hunting!", "g", rd?null:"You're full. Good hunting."); if (rd) radio("<b>Boomer</b> (1950s recording): Roger, we'll disconnect on my count of three.", null); banner("TANKS FULL", "Now check your orders", 2000); objective("Check the go code from headquarters");
       setTimeout(showCode, 2200); } }
   // boom points at the receptacle when close
   var bm = tanker.userData.boom;
@@ -1936,7 +1945,7 @@ function codeAnswer(go){
     hfLater(1800, function(){
       say(T.mateOk, "cpok", 1000);
       $("codeHint").textContent = "✅ Two crew members agree: the message is real.";
-      hfShow(T.okShown); sfxPlay("teletype", { vol:0.5, off:3, dur:3 });
+      hfShow(T.okShown); sfxPlay("teletype", { vol:0.5, off:3, dur:3 }); crewCall("radio-6", 3.4);
       hfFact(T.okFact);
       hfActs('<div class="row"><button class="gold" id="hfGo">' + T.goLabel + '</button></div>'); $("hfGo").onclick = T.done;
     });
@@ -2119,6 +2128,7 @@ function launchMissile(from, kind, target){
   var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, color:0xffb060, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })); gl.scale.set(9,9,1); gl.position.z = kind==="radar"?4.5:2; mesh.add(gl);
   scene.add(mesh); m.mesh = mesh; missiles.push(m);
   if (m.tgt==="plane"){
+    sfxPlay("missile-launch", { vol: kind==="radar" ? 0.55 : 0.4, rate: kind==="radar" ? 0.9 : 1.15 });
     var cp = clockPos(P.pos, P.yaw, from);
     warnShow((kind==="radar"?"SAM LAUNCH! ":"HEAT MISSILE! ")+cp.toUpperCase());
     radio("<b>EW:</b> "+(kind==="radar"?"Missile launch":"Heat seeker")+", "+cp+"! Use "+(kind==="radar"?"chaff (C)":"flares (X)")+".", "r", (kind==="radar"?"Missile launch, ":"Heat seeker, ")+cp+"!");
@@ -2198,7 +2208,7 @@ function updateFighters(dt){
       if (f.ms === 0 && d < 750 && ang < 0.22 && f.gun <= 0){
         f.gun = real()?2.2:3; f.bursts++;
         for (var k=0;k<6;k++){ FD.copy(FREL).normalize(); FD.x += rnd(-0.03,0.03); FD.y += rnd(-0.03,0.03); FD.z += rnd(-0.03,0.03); FD.normalize(); shoot(f.pos.clone().addScaledVector(f.dir,8), FD, f.vel, "enemy"); }
-        burst(0.25, 500, 0.12, 1);
+        burst(0.25, 500, 0.12, 1); sfxPlay("gun-50cal", { vol:0.4, dur:0.9, rate:1.1 });
         if (Math.random() < (real()?0.6:0.45)) damage(real()?6:4, "guns");
         if (f.bursts >= 3){ f.state = "leave"; f.back = f.t + 8; f.bursts = 0; f.ms = 1; }
       }
@@ -2209,6 +2219,7 @@ function updateFighters(dt){
     f.pos.addScaledVector(f.vel, dt);
     f.obj.position.copy(f.pos); f.obj.lookAt(FT.copy(f.pos).sub(f.dir));
     f.obj.rotateZ(clamp(-a2*3,-1,1));
+    if (d < 500 && !f.passed){ f.passed = true; sfxPlay("fighter-pass", { vol:0.65 }); } else if (d > 1500) f.passed = false;
     if (d < 3000 && f.state==="in") near++;
   }
   return near;
@@ -2309,7 +2320,7 @@ function updatePen(dt){
   terrainUpdate(P.pos); cloudsFollow(cloudG, P.pos);
   // bomb doors
   var open = G.wpi===3 && !G.released && Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z) < 5000;
-  if (open && !G.doorsOpen){ G.doorsOpen = true; radio("<b>Radar navigator:</b> Bomb doors open. Ready for release over the yellow circle.", null, "Bomb doors open."); crewCall("crew-30-seconds", 1.8); radio("<b>Radar navigator</b> (1958 recording): Thirty seconds to go.", null); }
+  if (open && !G.doorsOpen){ G.doorsOpen = true; var bd = crewSeq("radio-4", "crew-30-seconds", 0.5, 0.1); radio("<b>Radar navigator:</b> Bomb doors open. Ready for release over the yellow circle.", null, bd?null:"Bomb doors open."); radio("<b>Radar navigator</b> (1958 recording): Thirty seconds to go.", null); }
   var dr = bomber.userData; var da = G.doorsOpen && !G.released ? 1.3 : 0;
   dr.doorL.rotation.z += (-da - dr.doorL.rotation.z)*dt*3; dr.doorR.rotation.z += (da - dr.doorR.rotation.z)*dt*3;
 
@@ -2370,7 +2381,7 @@ function updatePen(dt){
 
   // ---- waypoints, target, exit ----
   var w2 = R[Math.min(G.wpi,4)], dw = Math.hypot(w2.x-P.pos.x, w2.z-P.pos.z);
-  if (G.wpi < 3 && dw < 1100){ G.wpi++; placeBeacons(); radio("<b>Navigator:</b> "+(G.wpi===3?"Turning for the target. Run-in heading set.":"Waypoint reached. Next leg."), null, G.wpi===3?"Turning for the target.":null); }
+  if (G.wpi < 3 && dw < 1100){ G.wpi++; placeBeacons(); radio("<b>Navigator:</b> "+(G.wpi===3?"Turning for the target. Run-in heading set.":"Waypoint reached. Next leg."), null, G.wpi===3?"Turning for the target.":null); if (G.wpi===3 && crewCall("radio-3", 2.2)) radio("<b>Navigator</b> (1960s recording): Coming up on IP in one minute.", null); }
   if (G.wpi===3){
     var dT = Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z);
     objective(dT < G.relR ? "RELEASE NOW! (B)" : "Fly over the yellow circle and release the weapon");

@@ -673,11 +673,17 @@ function onResize(){ renderer.setSize(innerWidth, innerHeight, false); camera.as
 addEventListener("resize", onResize);
 
 /* ---------------- audio ---------------- */
-var AC = null, master = null, eng = null, klax = null, warnT = null;
+var AC = null, master = null, eng = null, klax = null, warnT = null, radioIn = null;
 function audio(){
   if (AC) { if (AC.state==="suspended") AC.resume(); return AC; }
   try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ return null; }
-  master = AC.createGain(); master.gain.value = S.mute?0:0.8; master.connect(AC.destination);
+  master = AC.createGain(); master.gain.value = S.mute?0:0.8;
+  try { // limiter, then a soft clipper, so stacked sounds can never clip the output
+    var lim = AC.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.22;
+    var clip = AC.createWaveShaper(), cv = new Float32Array(1025); for (var i=0;i<1025;i++){ var x = i/512-1, a = Math.abs(x); cv[i] = (a < 0.6 ? a : 0.6 + 0.36*(1-Math.exp(-(a-0.6)/0.36))) * (x<0?-1:1); } clip.curve = cv;
+    var post = AC.createGain(); post.gain.value = 0.75; // takes back the limiter's automatic make-up gain
+    master.connect(lim); lim.connect(post); post.connect(clip); clip.connect(AC.destination);
+  } catch(e){ master.connect(AC.destination); }
   sfxPreload();
   return AC;
 }
@@ -691,16 +697,48 @@ function sfxLoad(name){
     .then(function(buf){ SFX[name] = buf; return buf; }).catch(function(){ return null; });
   return SFXP[name];
 }
-function sfxPreload(){ ["klaxon","engine-start","engine-start-2","engine-roar-loop","takeoff-roar","teletype","command-count","crew-30-seconds","crew-pdi","crew-bombs-away","flyby-low","cockpit-drone-loop","gun-50cal","fighter-pass","missile-launch","refuel-contact","radio-1","radio-2","radio-3","radio-4","radio-6"].forEach(sfxLoad); }
+function sfxPreload(){ ["klaxon","engine-start","engine-start-2","engine-roar-loop","takeoff-roar","teletype","command-count","crew-30-seconds","crew-pdi","crew-bombs-away","flyby-low","cockpit-drone-loop","gun-50cal","fighter-pass","missile-launch","refuel-contact","radio-1","radio-2","radio-3","radio-4","radio-5","radio-6"].forEach(sfxLoad); }
 /* play two voice calls back to back (crewCall stops the one before, so this chains them) */
 function crewSeq(a, b, gap, delay){ if (S.mute || !S.voice) return false; if (!SFX[a]){ sfxLoad(a); sfxLoad(b); return crewCall(b, delay); }
-  var v = sfxPlay(a, { vol:1, at:delay||0 }); if (!v) return false; if (sfxVoice) try { sfxVoice.s.stop(); } catch(e){} sfxVoice = v;
+  var old = sfxVoice, v = voicePlay(a, delay); if (!v){ sfxVoice = old; return false; } if (old) try { old.s.stop(); } catch(e){}
   setTimeout(function(){ if (sfxVoice===v) crewCall(b, 0); }, ((delay||0) + SFX[a].duration + (gap||0.4))*1000); return true; }
 var sfxVoice = null;
 function crewCall(name, delay){ // a real 1958 crew or command-post call, as long as voices are on
   if (S.mute || !S.voice) return false; if (!SFX[name]){ sfxLoad(name); return false; }
-  if (sfxVoice) try { sfxVoice.s.stop(); } catch(e){}
-  sfxVoice = sfxPlay(name, { vol:1, at:delay||0 }); return !!sfxVoice;
+  var old = sfxVoice; sfxVoice = null; if (old) try { old.s.stop(); } catch(e){}
+  return !!voicePlay(name, delay);
+}
+/* voices go through a radio/interphone channel: 300-3000 Hz band, light distortion,
+   a key-up click before and a squelch tail after */
+function radioBus(){
+  if (radioIn) return radioIn;
+  radioIn = AC.createGain(); radioIn.gain.value = 1.5;
+  var hp = AC.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 300; hp.Q.value = 0.7;
+  var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3000; lp.Q.value = 0.7;
+  var ws = AC.createWaveShaper(), cv = new Float32Array(513), k = Math.tanh(1.6); for (var i=0;i<513;i++) cv[i] = Math.tanh(1.6*(i/256-1))/k; ws.curve = cv;
+  var og = AC.createGain(); og.gain.value = 0.85;
+  radioIn.connect(hp); hp.connect(lp); lp.connect(ws); ws.connect(og); og.connect(master);
+  return radioIn;
+}
+function radioKey(at){ if (!audio() || S.mute) return; nzShot(at||0, 0.03, 2200, 0.5, 1.2); nzShot((at||0)+0.02, 0.09, 1500, 0.22, 0.5); }
+function radioTail(){ if (!AC || S.mute) return; nzShot(0, 0.16, 1700, 0.5, 0.4); nzShot(0.15, 0.025, 900, 0.4, 1.5); }
+function voicePlay(name, delay){
+  var v = sfxPlay(name, { vol:1, at:delay||0, dest:radioBus() }); if (!v) return null;
+  sfxVoice = v; radioKey(delay); v.s.onended = function(){ if (sfxVoice===v){ sfxVoice = null; radioTail(); } };
+  return v;
+}
+/* scheduled one-shots with soft attack and release (no clicks). nzShot: filtered noise. toneShot: a gliding oscillator. */
+function nzShot(at, dur, freq, vol, q, type, atk, f2){
+  if (!audio()) return; var t = AC.currentTime + (at||0), s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  var f = AC.createBiquadFilter(); f.type = type||"bandpass"; f.frequency.setValueAtTime(freq, t); f.Q.value = q||0.7; if (f2) f.frequency.exponentialRampToValueAtTime(f2, t+dur);
+  var g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t+(atk||0.004)); g.gain.exponentialRampToValueAtTime(0.0006, t+dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()*1.5); s.stop(t+dur+0.03);
+}
+function toneShot(at, dur, f1, f2, vol, type, lpf){
+  if (!audio()) return; var t = AC.currentTime + (at||0), o = AC.createOscillator(); o.type = type||"sine"; o.frequency.setValueAtTime(f1, t); if (f2 && f2!==f1) o.frequency.exponentialRampToValueAtTime(f2, t+dur);
+  var g = AC.createGain(), e = Math.min(0.05, dur*0.25); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t+e); g.gain.setValueAtTime(vol, t+dur-e); g.gain.linearRampToValueAtTime(0.0001, t+dur);
+  if (lpf){ var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = lpf; o.connect(f); f.connect(g); } else o.connect(g);
+  g.connect(master); o.start(t); o.stop(t+dur+0.03);
 }
 function sfxPlay(name, o){
   o = o || {}; if (!AC) return null; var buf = SFX[name]; if (!buf){ sfxLoad(name); return null; }
@@ -713,41 +751,75 @@ function sfxPlay(name, o){
 }
 var noiseBuf = null;
 function noise(){ if (noiseBuf) return noiseBuf; var n=AC.sampleRate*2; noiseBuf=AC.createBuffer(1,n,AC.sampleRate); var d=noiseBuf.getChannelData(0), b=0; for (var i=0;i<n;i++){ var w=Math.random()*2-1; b=(b+0.02*w)/1.02; d[i]=b*3.5*0.6+w*0.4; } return noiseBuf; }
+/* Eight J57 turbojets, built in layers: a low rumble (filtered noise), a turbine whine that
+   climbs with thrust, a water-injection roar with crackle at take-off power, airflow that rises
+   with airspeed and a low-level buffet. Everything runs into one gain (eng.out) so it can fade. */
+var crackBuf = null;
+function crackle(){ if (crackBuf) return crackBuf; var n=AC.sampleRate*2; crackBuf=AC.createBuffer(1,n,AC.sampleRate); var d=crackBuf.getChannelData(0), e=0; for (var i=0;i<n;i++){ if (Math.random()<0.0011) e=0.45+Math.random()*0.55; d[i]=(Math.random()*2-1)*e; e*=0.9935; } return crackBuf; }
 function engineStart(){
   if (!audio() || eng) return;
+  var t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(1, t+0.4); out.connect(master);
+  function gn(v){ var g = AC.createGain(); g.gain.value = v||0; return g; }
+  function bq(type, fr, q){ var f = AC.createBiquadFilter(); f.type = type; f.frequency.value = fr; if (q) f.Q.value = q; return f; }
+  function osc(type, fr){ var o = AC.createOscillator(); o.type = type; o.frequency.value = fr; return o; }
   var src = AC.createBufferSource(); src.buffer = noise(); src.loop = true;
-  var lp = AC.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=400;
-  var g = AC.createGain(); g.gain.value=0;
-  var hum = AC.createOscillator(); hum.type="sawtooth"; hum.frequency.value=55;
-  var hl = AC.createBiquadFilter(); hl.type="lowpass"; hl.frequency.value=180;
-  var hg = AC.createGain(); hg.gain.value=0;
-  var wh = AC.createOscillator(); wh.type="sine"; wh.frequency.value=900;
-  var wg = AC.createGain(); wg.gain.value=0;
-  src.connect(lp); lp.connect(g); g.connect(master);
-  hum.connect(hl); hl.connect(hg); hg.connect(master);
-  wh.connect(wg); wg.connect(master);
-  src.start(); hum.start(); wh.start();
-  eng = { src:src, lp:lp, g:g, hum:hum, hg:hg, wh:wh, wg:wg };
+  var lp = bq("lowpass", 400), g = gn(0); src.connect(lp); lp.connect(g); g.connect(out);              // rumble
+  var rbp = bq("bandpass", 520, 0.45), rg = gn(0); src.connect(rbp); rbp.connect(rg); rg.connect(out); // water-injection roar
+  var ck = AC.createBufferSource(); ck.buffer = crackle(); ck.loop = true;
+  var ckf = bq("bandpass", 1500, 0.6), ckg = gn(0); ck.connect(ckf); ckf.connect(ckg); ckg.connect(out); // crackle
+  var src2 = AC.createBufferSource(); src2.buffer = noise(); src2.loop = true; src2.playbackRate.value = 0.57;
+  var wbp = bq("bandpass", 600, 0.5), wig = gn(0); src2.connect(wbp); wbp.connect(wig); wig.connect(out); // airflow
+  var bfl = bq("lowpass", 80), bfg = gn(0); src2.connect(bfl); bfl.connect(bfg); bfg.connect(out);      // low-level buffet
+  var lfo = osc("sine", 6.5), lfg = gn(0); lfo.connect(lfg); lfg.connect(bfg.gain);
+  var hum = osc("sawtooth", 55), hl = bq("lowpass", 180), hg = gn(0); hum.connect(hl); hl.connect(hg); hg.connect(out);
+  var wh = osc("sawtooth", 1700), wh2 = osc("sawtooth", 1720), wh3 = osc("sine", 850), wf = bq("bandpass", 1700, 1.3), wg = gn(0);
+  wh.connect(wf); wh2.connect(wf); wh3.connect(wf); wf.connect(wg); wg.connect(out);                   // turbine whine
+  var all = [src, ck, src2, lfo, hum, wh, wh2, wh3]; all.forEach(function(n){ n.start(t, 0); });
+  eng = { out:out, src:src, lp:lp, g:g, rbp:rbp, rg:rg, ckg:ckg, wbp:wbp, wig:wig, bfg:bfg, lfg:lfg, hum:hum, hl:hl, hg:hg, wh:wh, wh2:wh2, wh3:wh3, wf:wf, wg:wg, all:all, tu:-1, tw:-1, hornT:0, agl:999 };
 }
 function engineSet(level, inside){
   if (!eng) return;
-  var t = AC.currentTime;
+  var t = AC.currentTime; inside = !!inside;
+  if (t - eng.tu < 0.045 && eng.li===inside && Math.abs(level-eng.ll) < 0.15) return; // a few updates a second are plenty
+  eng.tu = t; eng.li = inside; eng.ll = level;
   if (!eng.roar && SFX["engine-roar-loop"]){ // real 1958 jet roar under the synth engine
-    eng.rf = AC.createBiquadFilter(); eng.rf.type = "lowpass"; eng.rf.frequency.value = 3000; eng.rf.connect(master);
-    eng.roar = sfxPlay("engine-roar-loop", { vol:0, loop:true, dest:eng.rf, off:Math.random()*10 });
+    eng.rf = AC.createBiquadFilter(); eng.rf.type = "lowpass"; eng.rf.frequency.value = 3000; eng.rf.connect(eng.out);
+    eng.roar = sfxPlay("engine-roar-loop", { vol:0, loop:true, dest:eng.rf, off:Math.random()*10 }); eng.all.push(eng.roar.s);
   } else if (!eng.roar) sfxLoad("engine-roar-loop");
-  if (!eng.drone && SFX["cockpit-drone-loop"]){ eng.drone = sfxPlay("cockpit-drone-loop", { vol:0, loop:true, off:Math.random()*8 }); }
-  if (eng.drone) eng.drone.g.gain.setTargetAtTime(inside ? level*0.45 : 0, t, 0.3);
-  var R = !!eng.roar;
-  if (R){ eng.roar.g.gain.setTargetAtTime(level*(inside?0.5:0.85), t, 0.25); eng.roar.s.playbackRate.setTargetAtTime(0.82+level*0.3, t, 0.4); eng.rf.frequency.setTargetAtTime(inside?900+level*900:2200+level*3000, t, 0.2); }
-  eng.g.gain.setTargetAtTime(level*(inside?0.28:0.42)*(R?0.45:1), t, 0.2);
-  eng.lp.frequency.setTargetAtTime(250+level*(inside?500:1100), t, 0.2);
+  if (!eng.drone && SFX["cockpit-drone-loop"]){ eng.drone = sfxPlay("cockpit-drone-loop", { vol:0, loop:true, dest:eng.out, off:Math.random()*8 }); eng.all.push(eng.drone.s); }
+  if (eng.drone) eng.drone.g.gain.setTargetAtTime(inside ? 0.12+level*0.42 : 0, t, 0.3);
+  var R = !!eng.roar, wet = Math.max(0, Math.min(1, (level-0.93)/0.07)); // water injection: only at full take-off power
+  if (R){ eng.roar.g.gain.setTargetAtTime(level*(inside?0.42:0.85), t, 0.25); eng.roar.s.playbackRate.setTargetAtTime(0.82+level*0.3, t, 0.4); eng.rf.frequency.setTargetAtTime(inside?700+level*700:2200+level*3000, t, 0.2); }
+  eng.g.gain.setTargetAtTime(level*(inside?0.34:0.42)*(R?0.5:1), t, 0.2);
+  eng.lp.frequency.setTargetAtTime(inside ? 180+level*260 : 250+level*1100, t, 0.2);
   eng.hum.frequency.setTargetAtTime(45+level*30, t, 0.3);
-  eng.hg.gain.setTargetAtTime(level*0.05, t, 0.2);
-  eng.wh.frequency.setTargetAtTime(700+level*900, t, 0.3);
-  eng.wg.gain.setTargetAtTime(level*0.012, t, 0.3);
+  eng.hg.gain.setTargetAtTime(level*(inside?0.085:0.05), t, 0.2);
+  var wfq = 900+level*2300; // compressor whine climbs with thrust
+  eng.wh.frequency.setTargetAtTime(wfq, t, 0.5); eng.wh2.frequency.setTargetAtTime(wfq*1.013, t, 0.55); eng.wh3.frequency.setTargetAtTime(wfq*0.5, t, 0.45);
+  eng.wf.frequency.setTargetAtTime(wfq, t, 0.5);
+  eng.wg.gain.setTargetAtTime((0.005+level*0.015)*(inside?0.3:1), t, 0.3);
+  eng.rg.gain.setTargetAtTime(wet*(inside?0.3:0.6), t, 0.5); eng.rbp.frequency.setTargetAtTime(inside?320:520, t, 0.3);
+  eng.ckg.gain.setTargetAtTime(wet*(inside?0.12:0.36), t, 0.4);
+  flightSnd(t, inside);
 }
-function engineStop(){ if (!eng) return; try { eng.src.stop(); eng.hum.stop(); eng.wh.stop(); if (eng.roar) eng.roar.s.stop(); if (eng.drone) eng.drone.s.stop(); } catch(e){} eng=null; }
+/* airflow, buffet and the warning horn follow the aircraft itself */
+function flightSnd(t, inside){
+  if (t - eng.tw < 0.2) return; eng.tw = t;
+  var ok = typeof P !== "undefined" && P && P.pos && G.phase !== "result", sp = ok ? P.speed||0 : 0, air = ok && !P.ground;
+  if (air && typeof groundAt === "function") eng.agl = P.pos.y - groundAt(P.pos.x, P.pos.z); else eng.agl = 999;
+  var k = Math.max(0, Math.min(1, (sp-25)/230)); if (!air) k *= 0.5;
+  eng.wig.gain.setTargetAtTime(k*Math.sqrt(k)*(inside?0.2:0.13), t, 0.4);
+  eng.wbp.frequency.setTargetAtTime(inside ? 300+k*600 : 450+k*1300, t, 0.4);
+  var low = air ? Math.max(0, Math.min(1, 1-eng.agl/180)) * Math.max(0, Math.min(1, (sp-110)/110)) : 0;
+  eng.bfg.gain.setTargetAtTime(low*0.8, t, 0.5); eng.lfg.gain.setTargetAtTime(low*0.45, t, 0.5);
+  // stall, or sinking towards the ground: the warning horn
+  var horn = air && !P.dead && !G.paused && ((sp < 66 && eng.agl > 8) || (G.phase==="pen" && eng.agl < 28 && P.vel && P.vel.y < -2.5));
+  if (horn && t >= eng.hornT){ eng.hornT = t + 0.52; hornSfx(); }
+}
+function hornSfx(){ toneShot(0, 0.3, 296, 296, 0.07, "square", 1600); toneShot(0, 0.3, 301, 301, 0.06, "sawtooth", 1600); }
+function engineStop(){ if (!eng) return; var e = eng, t = AC.currentTime; eng = null;
+  try { e.out.gain.cancelScheduledValues(t); e.out.gain.setValueAtTime(e.out.gain.value, t); e.out.gain.linearRampToValueAtTime(0.0001, t+0.12); } catch(x){}
+  e.all.forEach(function(n){ try { n.stop(t+0.15); } catch(x){} }); setTimeout(function(){ try { e.out.disconnect(); } catch(x){} }, 600); }
 function klaxon(on){
   if (!audio()) return;
   if (on && !klax){
@@ -777,12 +849,30 @@ function boom(big){
   s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+(big?6.2:1.5));
 }
 var gunT = 0;
-function motorSfx(){ if (!audio()) return; var t=AC.currentTime, o=AC.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(70,t); o.frequency.linearRampToValueAtTime(95,t+1.5); var f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=500; var g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.07,t+0.15); g.gain.setValueAtTime(0.07,t+1.4); g.gain.linearRampToValueAtTime(0.0001,t+1.65); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+1.7); setTimeout(function(){ burst(0.1,220,0.3,0.8); }, 1600); }
+function motorSfx(){ // bomb doors: hydraulic whine, the rush of air into the open bay, then the doors hit their stops
+  if (!audio()) return; toneShot(0, 1.5, 150, 265, 0.06, "sawtooth", 900); toneShot(0, 1.5, 452, 798, 0.012, "square", 1800); nzShot(0, 1.5, 3200, 0.09, 2, "bandpass", 0.08);
+  nzShot(0.25, 3, 380, 0.2, 0.5, "bandpass", 0.7); nzShot(1.52, 0.16, 170, 0.5, 1, "lowpass"); toneShot(1.52, 0.2, 85, 48, 0.14, "sine"); nzShot(1.6, 0.06, 900, 0.14, 1.5); }
+function gearSfx(){ // landing gear retract: doors unlatch, hydraulic whine, the trucks thump home, doors close
+  if (!audio()) return; nzShot(0, 0.16, 210, 0.4, 1, "lowpass"); toneShot(0.1, 4.1, 235, 330, 0.06, "sawtooth", 1100); toneShot(0.1, 4.1, 472, 663, 0.012, "square", 2000); nzShot(0.1, 4.1, 2600, 0.08, 1.5, "bandpass", 0.15);
+  nzShot(4.2, 0.28, 120, 0.6, 1, "lowpass"); toneShot(4.2, 0.28, 88, 44, 0.2, "sine"); nzShot(4.7, 0.12, 320, 0.3, 1); nzShot(4.82, 0.1, 280, 0.22, 1); }
+function flapSfx(){ // flap drive motors and jackscrews
+  if (!audio()) return; toneShot(0, 6, 178, 196, 0.045, "sawtooth", 700); toneShot(0, 6, 356, 392, 0.012, "square", 1300); nzShot(0, 6, 1200, 0.05, 3, "bandpass", 0.2); nzShot(6, 0.12, 240, 0.2, 1, "lowpass"); }
+function releaseSfx(){ // the bomb rack lets go
+  if (!audio()) return; nzShot(0, 0.06, 1300, 0.3, 1.5); nzShot(0.02, 0.24, 140, 0.6, 1, "lowpass"); toneShot(0.02, 0.26, 96, 46, 0.24, "sine"); nzShot(0.13, 0.05, 1000, 0.16, 2); }
+function boomSfx(){ // the tanker's boom latches into the receptacle, then fuel hisses through
+  if (!audio()) return; nzShot(0, 0.12, 300, 0.5, 1, "lowpass"); toneShot(0, 0.2, 120, 58, 0.2, "sine"); nzShot(0.09, 0.05, 1900, 0.2, 2); nzShot(0.16, 2.4, 3800, 0.06, 0.8, "bandpass", 0.3); }
+function samWarn(kind){ // missile launch warning: a two-tone warble in the headset
+  if (!audio()) return; var radar = kind==="radar", t = AC.currentTime, n = radar ? 14 : 12, st = radar ? 0.11 : 0.075, o = AC.createOscillator(); o.type = "square";
+  for (var i=0;i<n;i++) o.frequency.setValueAtTime(i%2 ? (radar?720:1500) : (radar?1040:1900), t+i*st);
+  var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 2600; var g = AC.createGain(), d = n*st;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.1, t+0.02); g.gain.setValueAtTime(0.1, t+d-0.03); g.gain.linearRampToValueAtTime(0.0001, t+d);
+  o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+d+0.03); }
 function gunSfx(cannon){ // real .50-cal from "The Rear Gunner" (1943) under the synth crack
   if (!cannon && AC && SFX["gun-50cal"]){ if (AC.currentTime - gunT > 0.5){ gunT = AC.currentTime; sfxPlay("gun-50cal", { vol:0.55, off:Math.random()*0.4, dur:0.55, rate:0.95+Math.random()*0.1 }); } burst(0.05, 900, 0.08, 1.2); return; }
   burst(cannon?0.12:0.07, cannon?300:900, cannon?0.32:0.18, 1.2); }
-function popSfx(){ burst(0.18, 1800, 0.22, 2); beep(240,0.12,0.05,"triangle"); }
-function missileWarn(){ if (warnT) return; warnT = setInterval(function(){ if (!G.paused) beep(1250,0.07,0.06); }, 140); }
+function popSfx(){ if (!audio()) return; toneShot(0, 0.09, 190, 70, 0.2, "sine"); nzShot(0, 0.05, 2600, 0.3, 1); nzShot(0.03, 0.4, 5200, 0.07, 0.8, "bandpass", 0.02); } // dispenser cartridge pop and flutter
+function missileWarn(){ if (warnT) return; warnT = setInterval(function(){ if (G.paused) return; // at the EW panel you hear the radar itself: a buzzing lock tone
+  if (G.station===1 && G.phase==="pen"){ toneShot(0, 0.1, 410, 410, 0.08, "sawtooth", 2400); toneShot(0, 0.1, 1230, 1230, 0.02, "square", 3000); } else toneShot(0, 0.07, 1250, 1250, 0.065, "square", 3200); }, 140); }
 function missileWarnOff(){ if (warnT){ clearInterval(warnT); warnT=null; } }
 function cartStart(){ if (!audio()) return; sfxPlay("engine-start", { vol:0.95 }); sfxPlay("engine-start-2", { vol:0.55, at:1.6 }); for (var i=0;i<4;i++) setTimeout(function(){ boom(false); burst(0.9,300,0.35,0.5); }, i*90); var t=AC.currentTime; var o=AC.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(1400,t+3);
   var g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.06,t+1); g.gain.exponentialRampToValueAtTime(0.0005,t+3.5); var f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=2000; o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+3.6); }
@@ -814,7 +904,7 @@ function say(txt, key, gap){
   lastSay[key] = now;
   if (S.mute || !S.voice || !window.speechSynthesis) return;
   if (speechSynthesis.speaking && !/missile|pull up|bandit/i.test(txt)) return;
-  tts(txt, 1.12, 0.85);
+  radioKey(); tts(txt, 1.12, 0.85, radioTail);
 }
 
 /* ---------------- shared textures ---------------- */
@@ -1873,7 +1963,7 @@ function beginScramble(){
   setButtons([]); setAct(null);
   klaxon(true);
   banner("SCRAMBLE!", "The klaxon is sounding. Run to your B-52!", 2600);
-  radio("<b>Command post:</b> Alert force, scramble, scramble!", "r", "Alert force, scramble! Scramble!");
+  var dk = crewCall("radio-5", 0.9); radio("<b>Command post:</b> Alert force, scramble, scramble!", "r", dk ? null : "Alert force, scramble! Scramble!");
 }
 function updateScramble(dt){
   G.t += dt;
@@ -1972,7 +2062,7 @@ function updateTakeoff(dt){
   } else {
     fly(dt, st.x, Math.max(-0.2, climb) || 0.5);
     if (P.pos.y < B52H){ P.pos.y = B52H; P.pitch = Math.max(P.pitch, 0); }
-    if (P.pos.y > 30) bomberSet(bomber, { gear:0 }); if (P.pos.y > 200) bomberSet(bomber, { flap:0 });
+    if (P.pos.y > 30){ if (bomber.userData.gearT) gearSfx(); bomberSet(bomber, { gear:0 }); } if (P.pos.y > 200){ if (bomber.userData.flapT) flapSfx(); bomberSet(bomber, { flap:0 }); }
     bomberSet(bomber, { flex:0.075 });
     if (P.pos.y > 380 && !G.toDone){ G.toDone = true; fadeTo("Climbing out to meet the tanker", "Over the ocean, two hours later", 1800, beginRefuel); }
   }
@@ -2036,7 +2126,7 @@ function updateRefuel(dt){
   // box
   var bx = real() ? [2.6,2.2,3.6] : [5.5,4.2,7];
   var inBox = !G.refDone && Math.abs(rel.x)<bx[0] && Math.abs(rel.y)<bx[1] && Math.abs(rel.z)<bx[2];
-  if (inBox && !G.inContact){ G.inContact = true; var rc = crewCall("refuel-contact", 0.2); radio("<b>Boomer:</b> Contact! Fuel flowing.", "g", rc?null:"Contact."); beep(880,0.15,0.08,"sine"); }
+  if (inBox && !G.inContact){ G.inContact = true; var rc = crewCall("refuel-contact", 0.2); radio("<b>Boomer:</b> Contact! Fuel flowing.", "g", rc?null:"Contact."); beep(880,0.15,0.08,"sine"); boomSfx(); }
   var outBox = Math.abs(rel.x)>bx[0]*1.4 || Math.abs(rel.y)>bx[1]*1.4 || Math.abs(rel.z)>bx[2]*1.4;
   if (outBox && G.inContact && !G.refDone){ G.inContact = false; G.stats.disc++; radio("<b>Boomer:</b> Disconnect. Come back in.", "r", "Disconnect."); }
   if (G.inContact){ P.fuel = Math.min(100, P.fuel + (real()?2.6:4.2)*dt); if (P.fuel >= 100){ G.refDone = true; G.inContact = false; G.stats.refuelT = G.t;
@@ -2461,7 +2551,7 @@ function launchMissile(from, kind, target){
   var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, color:0xffb060, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })); gl.scale.set(9,9,1); gl.position.z = kind==="radar"?7.4:3.6; mesh.add(gl);
   scene.add(mesh); m.mesh = mesh; missiles.push(m);
   if (m.tgt==="plane"){
-    sfxPlay("missile-launch", { vol: kind==="radar" ? 0.55 : 0.4, rate: kind==="radar" ? 0.9 : 1.15 });
+    sfxPlay("missile-launch", { vol: kind==="radar" ? 0.55 : 0.4, rate: kind==="radar" ? 0.9 : 1.15 }); samWarn(kind);
     var cp = clockPos(P.pos, P.yaw, from);
     warnShow((kind==="radar"?"SAM LAUNCH! ":"HEAT MISSILE! ")+cp.toUpperCase());
     radio("<b>EW:</b> "+(kind==="radar"?"Missile launch":"Heat seeker")+", "+cp+"! Use "+(kind==="radar"?"chaff (C)":"flares (X)")+".", "r", (kind==="radar"?"Missile launch, ":"Heat seeker, ")+cp+"!");
@@ -2799,7 +2889,7 @@ function tryRelease(){
   var start = u.bombs && u.bombs[0] ? u.bombs[0].getWorldPosition(new THREE.Vector3()) : P.pos.clone().add(V1.set(0,-2,0));
   weapon = { g:g, pc:pc, mc:mc, pos:start, vel:P.vel.clone(), t:0, landed:false, dir:new THREE.Vector3() };
   g.position.copy(weapon.pos); g.quaternion.copy(bomber.quaternion); scene.add(g);
-  burst(0.12, 180, 0.5, 0.8); beep(1000, 0.5, 0.05, "sine");
+  releaseSfx(); beep(1000, 0.5, 0.05, "sine");
   banner("WEAPON AWAY!", "Close the flash curtains, then full power", 2600);
   var ba = crewCall("crew-bombs-away");
   radio("<b>Radar navigator:</b> Weapon away! Doors closing. Curtains, pilot!", "g", ba ? null : "Weapon away! Close the curtains!");
@@ -3058,11 +3148,15 @@ function bayRender(){
 }
 
 /* --- the detonation --- */
-function rumble(len, vol){
-  if (!audio()) return; var t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
-  var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(420,t); f.frequency.exponentialRampToValueAtTime(55,t+len);
-  var g = AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.08); g.gain.setValueAtTime(vol,t+len*0.25); g.gain.exponentialRampToValueAtTime(0.001,t+len);
-  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+len+0.1);
+function rumble(len, vol){ // the shock wave arrives: a sharp crack, a long rolling boom, then echoes dying away
+  if (!audio()) return; var t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; s.playbackRate.value = 0.62;
+  nzShot(0, 0.1, 2800, vol*0.8, 0.3, "bandpass", 0.002); nzShot(0, 0.5, 1100, vol*0.9, 0.5, "lowpass", 0.003, 90); toneShot(0, 1.1, 68, 26, vol*0.7, "sine");
+  var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(340,t); f.frequency.exponentialRampToValueAtTime(42,t+len);
+  var g = AC.createGain(), n = Math.max(6, Math.round(len*1.6)); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+0.06);
+  for (var k=1;k<n;k++) g.gain.linearRampToValueAtTime(Math.max(0.002, vol*Math.pow(1-k/n,1.5)*(0.5+0.5*Math.random())), t+k*len/n); // the rolling
+  g.gain.linearRampToValueAtTime(0.0001, t+len);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t+len+0.1);
+  for (var i=0;i<5;i++) nzShot(len*(0.14+i*0.13)+Math.random()*0.4, 1.5+i*0.45, 190-i*24, vol*0.55*Math.pow(0.72,i), 0.7, "lowpass", 0.06, 45); // echoes off the hills
 }
 var nukeTex = canvasTex(128,128,function(x,w,h){ // a lumpy "cauliflower" puff, lit from above
   var sd = 7; function r(){ sd = (sd*16807)%2147483647; return sd/2147483647; }

@@ -288,6 +288,14 @@
   var SPAN = { day: 0, week: 1, month: 2, all: 3 };
   // Games with AI rivals (shown on the game page and on the Leaderboards page).
   var RIVALS = {
+    "v-force": [
+      { name: "AC2 Pixel", score: 1500, from: "day" },
+      { name: "Sgt Sprocket", score: 4000, from: "day" },
+      { name: "Fg Off Circuit", score: 9000, from: "week" },
+      { name: "Flt Lt Clank", score: 16000, from: "month" },
+      { name: "Sqn Ldr Gears", score: 24000, from: "all" },
+      { name: "Wg Cdr Chrome", score: 32000, from: "all" }
+    ],
     "alert-force": [
       { name: "Amn Pixel", score: 1500, from: "day" },
       { name: "Sgt Sprocket", score: 4000, from: "day" },

@@ -88,6 +88,7 @@ button{font-family:var(--body);cursor:pointer;-webkit-tap-highlight-color:transp
 #cross:after{top:50%;left:-10px;right:-10px;height:2px;margin-top:-1px}
 .pip{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px dashed #ff7272;border-radius:50%}
 .tag{position:absolute;transform:translate(-50%,-140%);font-size:11px;font-weight:900;color:#ffd0d0;text-shadow:0 1px 2px #000;white-space:nowrap}
+#h2s{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 104px);width:min(44vh,40vw);height:min(44vh,40vw);border-radius:50%;background:#020a05;border:4px solid #23452f;box-shadow:0 0 0 6px #111,0 10px 30px rgba(0,0,0,.6)}
 #ammo{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 58px)}
 
 /* touch */
@@ -326,7 +327,7 @@ h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 4px;colo
     <div class="bar" id="ewHeat"><i id="heatBar" style="width:0"></i></div>
     <div class="k"><span>WINDOW <b id="chaffN">12</b></span><span>BREAKS <b id="flareN">12</b></span><span>GREEN PALM <b id="decoyN">0</b></span></div>
   </div>
-  <div id="gun" class="hide"><div id="cross"></div><div id="pips"></div><div class="pill" id="ammo"><small>H2S Mk 9</small><b id="ammoTxt">Ready</b></div></div>
+  <div id="gun" class="hide"><canvas id="h2s" width="420" height="420"></canvas><div class="pill" id="ammo"><small>H2S Mk 9</small><b id="ammoTxt">Ready</b></div></div>
   <div id="director" class="hide">
     <div></div><div id="dUp">UP</div><div></div>
     <div id="dL">LEFT</div><div id="dC">BOOM</div><div id="dR">RIGHT</div>
@@ -403,7 +404,7 @@ h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 4px;colo
   <div class="card">
     <div class="brief" id="briefBox"></div>
     <button class="big red" id="btnScramble">SCRAMBLE!</button>
-    <div class="row"><button class="big grey" id="btnBriefBack">BACK</button><button class="big gold" id="btnBriefUp">HANGAR</button></div>
+    <div class="row"><button class="big grey" id="btnBriefBack">BACK</button><button class="big alt" id="btnBriefAc">BOMBER</button><button class="big gold" id="btnBriefUp">HANGAR</button></div>
   </div>
 </div>
 
@@ -528,7 +529,7 @@ var UPS = [
  { id:"armour", ic:"🛡️", name:"Strengthened airframe", d:["Standard airframe","+25 strength","+50 strength","+75 strength"], cost:[400,1000,2500] },
  { id:"gun", ic:"🎯", name:"Bombing system", d:["H2S Mk 9 radar","Sharper radar picture","Better bombing computer","Full Nav-Bombing System"], cost:[300,900,2200] },
  { id:"engine", ic:"🔥", name:"Engines", d:["Standard engines","+8% speed","+16% speed","+24% speed"], cost:[400,1000,2400] },
- { id:"decoy", ic:"📻", name:"Green Palm jammer", d:["Not fitted","1 Green Palm burst","2 Green Palm bursts","3 Green Palm bursts"], cost:[500,1200,2600] }
+ { id:"decoy", ic:"📻", name:"Green Palm jammer", d:["1 Green Palm burst","2 bursts","3 bursts","4 bursts"], cost:[500,1200,2600] }
 ];
 var PAINTS = [
  { name:"Anti-flash white (1962)", top:0xf3f4f1, belly:0xfbfbf9, cost:0, metal:0.12, pale:1, d:"Gloss white with pale roundels, to reflect the heat of a nuclear flash" },
@@ -1470,10 +1471,11 @@ function thrInput(){ var t = 0; if (keys.ShiftLeft||keys.ShiftRight||keys.Equal|
 var BTN = {
   thrUp: { ic:"⏫", l:"THROTTLE", hold:"thrUp" },
   thrDn: { ic:"⏬", l:"SLOW", hold:"thrDn" },
-  chaff: { ic:"✨", l:"CHAFF", tap:function(){ deployCM("chaff","you"); } },
-  flare: { ic:"🔥", l:"FLARES", tap:function(){ deployCM("flare","you"); } },
-  jam:   { ic:"📶", l:"JAMMER", tap:function(){ toggleJam(); } },
-  quail: { ic:"🛩️", l:"DECOY", tap:function(){ launchQuail(); } },
+  chaff: { ic:"✨", l:"WINDOW", tap:function(){ deployCM("chaff","you"); } },
+  flare: { ic:"↪️", l:"BREAK", tap:function(){ deployCM("flare","you"); } },
+  jam:   { ic:"📶", l:"JAMMERS", tap:function(){ toggleJam(); } },
+  quail: { ic:"📻", l:"GREEN PALM", tap:function(){ launchQuail(); } },
+  rel:   { ic:"💣", l:"RELEASE", tap:function(){ tryRelease(); }, cls:"hot" },
   fire:  { ic:"💥", l:"FIRE", hold:"fire", cls:"hot" }
 };
 var btnSet = "";
@@ -1527,9 +1529,9 @@ function wrapA(a){ while (a>Math.PI) a-=TAU; while (a<-Math.PI) a+=TAU; return a
 /* ================= the bomber (flight) ================= */
 var P = null;
 function newPlane(x,y,z,yaw,spd){
-  var hpMax = 100 + 25*S.up.armour, cmN = 12 + 6*S.up.cm;
+  var hpMax = Math.round((100 + 25*S.up.armour)*ACFT[acType()].hp), cmN = 12 + 6*S.up.cm;
   P = { pos:new THREE.Vector3(x,y,z), vel:new THREE.Vector3(), yaw:yaw||0, pitch:0, roll:0, speed:spd||0, thr:spd?0.75:0, hp:hpMax, hpMax:hpMax, fuel:100,
-        ground:false, chaff:cmN, flares:cmN, quails:S.up.decoy, jam:false, heat:0, hot:false, dead:false, shake:0, smokeT:0 };
+        ground:false, chaff:cmN, flares:cmN, quails:1+S.up.decoy, breakT:0, breakDir:1, jam:false, heat:0, hot:false, dead:false, shake:0, smokeT:0 };
   return P;
 }
 function fwd(out){ EUL.set(P.pitch, P.yaw, 0); return out.set(0,0,-1).applyEuler(EUL); }
@@ -1543,8 +1545,9 @@ function fly(dt, steer, climb){
   P.roll += (rollT-P.roll)*Math.min(1, dt*(R?1.2:2.4));
   var pitchT = climb*(R?10:13)*D2R;
   P.pitch += (pitchT-P.pitch)*Math.min(1, dt*(R?0.9:1.7));
-  P.yaw = wrapA(P.yaw + Math.sin(P.roll)*(R?0.34:0.52)*dt*turnK);
-  var top = (R?158:168)*(1+0.08*S.up.engine), lo = 62;
+  var AT = ACFT[(bomber && bomber.userData.type) || acType()];
+  P.yaw = wrapA(P.yaw + Math.sin(P.roll)*(R?0.34:0.52)*dt*turnK*(G.phase==="pen"?AT.turn:1));
+  var top = (R?158:168)*(1+0.08*S.up.engine)*(G.phase==="pen"?AT.spd:1), lo = 62;
   var tgt = lo + P.thr*(top-lo);
   if (P.fuel<=0) tgt = 0;
   P.speed += (tgt-P.speed)*dt*(R?0.18:0.3) - 9.8*Math.sin(P.pitch)*dt*(R?0.7:0.35);
@@ -2015,17 +2018,17 @@ function newMsg(fake){
   return { grps:[rndGrp(), rndGrp(), rndGrp()], miss: Math.floor(Math.random()*3), auth:a, fake:fake, time:(hh<10?"0":"")+hh+(mm<10?"0":"")+mm };
 }
 var T_B52 = {
-  title:"📻 HF RADIO: SKY KING BROADCAST", morse:"SKY", base:0.075,
-  intro:"Orders to bombers far away went out on <b>HF short-wave radio</b>. HF signals bounce off a layer high in the sky called the <b>ionosphere</b>, so they can reach a bomber thousands of miles away. That bouncing is what makes the hiss, whistle and fading you can hear.",
-  callSpoken:"Sky King, Sky King, do not answer. Sky King, Sky King, do not answer.", callShown:"SKY KING, SKY KING. DO NOT ANSWER.", callPad:"SKY KING · DO NOT ANSWER",
-  callFact:"<b>\"Sky King, Sky King, do not answer\"</b> was how the broadcasts to Strategic Air Command bombers began. The bombers stayed radio silent and never replied, so an enemy could not use their signals to find them.",
-  shortSpoken:"Sky King, Sky King, do not answer. Message follows.", shortShown:"SKY KING, SKY KING. DO NOT ANSWER. MESSAGE FOLLOWS.", out:"Sky King out.", outShown:"SKY KING OUT.",
-  lockA:"PILOT'S LOCK", lockB:"CO-PILOT'S LOCK", nameA:"PILOT", nameB:"CO-PILOT", mate:"co-pilot", mateLock:"Co-pilot here. Opening my lock.",
-  lockFact:"The secret code cards lived in a box with <b>two locks</b>. Two different crew members each knew only one combination, so <b>nobody could open it alone</b>. This is the <b>two-person rule</b>. Crews nicknamed the sealed cards \"cookies\".",
-  checkFact:"This system was called <b>Positive Control</b>. Bombers could take off on a warning, but they had to <b>turn back</b> at a set point in the sky unless a real, checked go code arrived. That way a mistake or a trick could never start a war.",
-  mateCheck:"🧑‍✈️ Co-pilot is checking it too, on their own...", mateCheckShown:"CO-PILOT CHECKING...", mateOk:"Co-pilot. I agree, it matches. Message authenticated.",
+  title:"📻 HF RADIO: BOMBER CONTROLLER", morse:"BC", base:0.075,
+  intro:"Orders to V-bombers far from home came from the <b>Bomber Controller</b> at Headquarters Bomber Command, High Wycombe, on <b>HF short-wave radio</b>. HF signals bounce off a layer high in the sky called the <b>ionosphere</b>, so they can reach a bomber over the far side of the sea. That bouncing makes the hiss, whistle and fading you can hear.",
+  callSpoken:"Attention, attention. This is the Bomber Controller. Do not acknowledge. Attention, attention. This is the Bomber Controller.", callShown:"ATTENTION, ATTENTION. THIS IS THE BOMBER CONTROLLER.", callPad:"BOMBER CONTROLLER · DO NOT ACKNOWLEDGE",
+  callFact:"Every broadcast began <b>\"Attention, attention, this is the Bomber Controller\"</b>. The bombers kept radio silence and never replied, so an enemy could not use their signals to find them.",
+  shortSpoken:"Attention, attention. This is the Bomber Controller. Message follows.", shortShown:"ATTENTION, ATTENTION. THIS IS THE BOMBER CONTROLLER. MESSAGE FOLLOWS.", out:"Bomber Controller out.", outShown:"BOMBER CONTROLLER OUT.",
+  lockA:"CAPTAIN'S LOCK", lockB:"NAV RADAR'S LOCK", nameA:"CAPTAIN", nameB:"NAV RADAR", mate:"nav radar", mateLock:"Nav radar here. Opening my lock.",
+  lockFact:"The authentication tables lived in a box with <b>two locks</b>. Two different crew members each held only one key or combination, so <b>nobody could open it alone</b>. This is the <b>two-person rule</b>.",
+  checkFact:"V-bombers could be scrambled under <b>positive control</b>: they flew out towards a holding point, but had to <b>turn back</b> unless a real, authenticated go message arrived. That way a false alarm or a trick could never start a war.",
+  mateCheck:"🧭 Nav radar is checking it too, on their own...", mateCheckShown:"NAV RADAR CHECKING...", mateOk:"Nav radar. I agree, line matches. Message authenticated.",
   okShown:"AUTHENTICATED. ORDERS DECODED: PROCEED TO TARGET.",
-  okFact:"With the message proved real, the navigator used the code book to turn the letter groups into orders. In the real October 1962 crisis, Strategic Air Command went to <b>DEFCON 2</b>, the highest alert it has ever reached, with B-52s in the air day and night. Happily the crisis ended peacefully and <b>no go code was ever sent</b>.",
+  okFact:"With the message proved real, the nav plotter turned the letter groups into orders. In the real October 1962 crisis, Bomber Command quietly raised its readiness, with many more V-bombers loaded and their crews waiting close by. Happily the crisis ended peacefully and <b>no go message was ever sent</b>.",
   goLabel:"▶ PROCEED TO TARGET", done:function(){ codeDone(); }
 };
 function showCode(){
@@ -2156,7 +2159,7 @@ function hfStop(){ if (G.code) G.code.tok++; hfOff(); if (window.speechSynthesis
 function codeDone(){
   var c = G.code; hfStop(); show("codeBox", false); G.sc.code = c.mistakes ? 0 : 150; G.stats.codeOk = !c.mistakes;
   if (!S.hf){ S.hf = 1; save(); }
-  radio("<b>Navigator:</b> Orders decoded. Proceeding to target.", "g", "Orders decoded. Proceeding to target.");
+  radio("<b>Nav plotter:</b> Orders decoded. Course for the target.", "g", "Orders decoded. Course for the target.");
   setTimeout(function(){ fadeTo("Hours later: the enemy coast", G.mis.code+" · "+G.mis.name, 2200, beginPenetrate); }, 1400);
 }
 
@@ -2195,7 +2198,7 @@ function beginPenetrate(){
   hudFor("pen"); setStation(0, true);
   objective("Get down low! Under 70 m the radar can't see you");
   banner("ENEMY COAST AHEAD", "Get down low and follow the valleys", 3000);
-  radio("<b>Navigator:</b> Coast in two minutes. Descend to low level.", null, "Enemy coast ahead. Take us down low.");
+  radio("<b>Nav plotter:</b> Coast in two minutes. Descend to low level.", null, "Enemy coast ahead. Take us down low.");
   engineSet(0.7, false);
 }
 function placeBeacons(){
@@ -2215,10 +2218,9 @@ function setStation(s, quiet){
   if (G.phase==="pen"){
     if (s===0) setButtons(TOUCH ? ["thrUp","thrDn","chaff","flare"] : []);
     else if (s===1) setButtons(["chaff","flare","jam","quail"]);
-    else setButtons(TOUCH ? ["fire"] : []);
+    else setButtons(["rel"]);
   }
-  if (!quiet){ beep(660,0.06,0.05,"sine"); radio(["<b>You:</b> I'm flying. Autopilot off.","<b>You:</b> At the EW panel. The pilot autopilot is flying low.","<b>You:</b> In the tail gunner's seat."][s], null); }
-  if (s===2){ gunAim.yaw = 0; gunAim.pitch = 0.1; }
+  if (!quiet){ beep(660,0.06,0.05,"sine"); radio(["<b>You:</b> I have control. Autopilot out.","<b>You:</b> At the AEO's panel, facing backwards. The autopilot is holding us low.","<b>You:</b> On the H2S radar. Put the cross on the target and the autopilot will follow it."][s], null); }
 }
 document.querySelectorAll(".st").forEach(function(b){ b.addEventListener("pointerdown", function(e){ e.preventDefault(); audio(); setStation(+b.dataset.s); }); });
 
@@ -2236,12 +2238,12 @@ function damage(n, why){
   if (SPECIAL || !P || P.dead) n = 0;
   P.hp = Math.max(0, P.hp - n); P.shake = Math.max(P.shake, n>10?1:0.5);
   if (n > 0 && G.phase==="pen" && P.hp > 0 && Math.random()<0.7) radio("<b>Co-pilot:</b> We're hit! Hull at "+Math.round(P.hp/P.hpMax*100)+"%.", "r", n>10?"We're hit!":null);
-  if (P.hp <= 0 && G.phase==="pen") bailOut("The bomber was too badly damaged. The crew bailed out and parachuted down safely.");
+  if (P.hp <= 0 && G.phase==="pen") bailOut("The bomber was too badly damaged. The rear crew jumped from the door, the pilots ejected, and all five landed safely.");
 }
 function bailOut(msg){
   if (P.dead) return; P.dead = true; missileWarnOff(); setAct(null);
-  radio("<b>Pilot:</b> Bail out, bail out!", "r", "Bail out! Bail out!");
-  for (var i=0;i<6;i++){ (function(i){ setTimeout(function(){ if (G.phase==="pen") spawnChute(V1.copy(P.pos).add(V2.set(rnd(-4,4), 3, rnd(-10,10))), true); }, 300+i*260); })(i); }
+  radio("<b>Captain:</b> Abandon aircraft! Rear crew out through the door, pilots ejecting!", "r", "Abandon aircraft! Abandon aircraft!");
+  for (var i=0;i<5;i++){ (function(i){ setTimeout(function(){ if (G.phase==="pen") spawnChute(V1.copy(P.pos).add(V2.set(rnd(-4,4), 3, rnd(-10,10))), true); }, 300+i*260); })(i); }
   setTimeout(function(){ if (G.phase==="pen") endMission(false, msg); }, 4200);
 }
 function spawnChute(p, crew){
@@ -2254,15 +2256,17 @@ function spawnChute(p, crew){
 /* ---------- countermeasures ---------- */
 function deployCM(kind, who){
   if (G.phase!=="pen" || !P || P.dead) return;
-  if (kind==="chaff" ? P.chaff<=0 : P.flares<=0){ if (who==="you") radio("<b>EW:</b> No "+(kind==="chaff"?"chaff":"flares")+" left!", "r"); return; }
+  if (kind==="chaff" ? P.chaff<=0 : P.flares<=0){ if (who==="you") radio("<b>AEO:</b> "+(kind==="chaff"?"No Window left!":"The crew are worn out, no more hard breaks!"), "r"); return; }
+  if (kind==="flare"){ if (P.breakT > 0) return; P.breakT = 1.8; P.breakDir = Math.random()<0.5?-1:1; }
   if (kind==="chaff") P.chaff--; else P.flares--;
   var d = { kind:kind, pos:P.pos.clone().add(V1.set(0,-3,8).applyQuaternion(bomber.quaternion)), vel:P.vel.clone().multiplyScalar(0.25), life: 3.2 };
   decoys.push(d); popSfx();
   for (var i=0;i<(kind==="chaff"?7:4);i++){
     if (kind==="chaff") puff(d.pos, { color:0xdfe6ee, size:10, grow:4, life:2.6, op:0.55, v:new THREE.Vector3(rnd(-8,8),rnd(-6,4),rnd(-8,8)).add(d.vel) });
-    else puff(d.pos, { color:0xffe0a0, add:true, size:7, grow:0.4, life:2.4, op:1, g:12, drag:0.2, v:new THREE.Vector3(rnd(-25,25),rnd(-5,8),rnd(-10,20)).add(d.vel) });
+    else if (i===0) radio("<b>"+(who==="you"?"You":"AEO")+":</b> Break, break! Hard "+(P.breakDir<0?"port":"starboard")+"!", null, "Break! Break!");
   }
   var who2 = who==="you" ? "you" : "ai";
+  if (kind==="flare") fighters.forEach(function(f){ if (f.pos.distanceTo(P.pos) < 900){ f.gun = Math.max(f.gun, 2.5); f.spoilt = (f.spoilt||0)+1; } }); // a hard break spoils a fighter's gun pass
   missiles.forEach(function(m){
     if (m.tgt!=="plane" || m.kind!==(kind==="chaff"?"radar":"heat") || m.tried) return;
     var dd = m.pos.distanceTo(P.pos); if (dd > 3200 || dd < 150) return;
@@ -2275,23 +2279,21 @@ function deployCM(kind, who){
 }
 function toggleJam(){
   if (G.phase!=="pen" || P.dead) return;
-  if (P.hot){ radio("<b>EW:</b> Jammer is too hot. Let it cool!", "r"); return; }
+  if (P.hot){ radio("<b>AEO:</b> Jammers too hot. Let them cool!", "r"); return; }
   P.jam = !P.jam; beep(P.jam?900:400, 0.12, 0.06, "sine");
-  radio(P.jam ? "<b>EW:</b> Jammer on." : "<b>EW:</b> Jammer off.", null);
+  radio(P.jam ? "<b>AEO:</b> Red Shrimp and Blue Diver on. Jamming." : "<b>AEO:</b> Jammers off.", null);
 }
-function launchQuail(){
+function launchQuail(){ // Green Palm: a loud buzz on the fighters' radio, so their ground controllers cannot talk them on to you
   if (G.phase!=="pen" || P.dead) return;
-  if (P.quails<=0){ radio("<b>EW:</b> No decoy drones on board. Buy them in the hangar.", "r"); return; }
-  if (quail) return;
-  P.quails--;
-  var m = makeFighter(); m.scale.setScalar(0.55); m.userData.glow.visible = true; scene.add(m);
-  var side = Math.random()<0.5?-1:1;
-  quail = { obj:m, pos:P.pos.clone().add(V1.set(0,-4,0)), dir:fwd(new THREE.Vector3()).applyAxisAngle(new THREE.Vector3(0,1,0), side*0.35), life:28 };
-  quail.dir.y = 0.25; quail.dir.normalize();
-  radio("<b>EW:</b> Decoy drone away! Their radar will chase it.", "g", "Decoy away.");
-  popSfx();
+  if (P.quails<=0){ radio("<b>AEO:</b> Green Palm is used up. More bursts in the hangar.", "r"); return; }
+  if (G.palmT > 0) return;
+  P.quails--; G.palmT = 25;
+  var lost = 0;
+  fighters.forEach(function(f){ if (f.state!=="down" && !f.lost && f.pos.distanceTo(P.pos) < 9000){ f.lost = true; f.state = "leave"; lost++; G.stats.bandits++; } });
+  burst(1.2, 1200, 0.25, 0.5); beep(300,0.6,0.05,"sawtooth");
+  radio("<b>AEO:</b> Green Palm on! Their controllers can't talk to them."+(lost ? " "+lost+" fighter"+(lost>1?"s":"")+" lost contact!" : ""), "g", "Green Palm on.");
+  if (lost) banner("FIGHTERS LOST YOU", "+"+(lost*200), 1600);
 }
-
 /* ---------- missiles ---------- */
 function launchMissile(from, kind, target){
   var m = { kind:kind, pos:from.clone(), dir:null, spd: kind==="radar" ? 120 : 250, max: kind==="radar" ? (real()?310:265) : (real()?340:290), turn: kind==="radar" ? (real()?0.62:0.5) : (real()?0.75:0.62), life: kind==="radar"?24:16, tgt: target||"plane", smoke:0, prevD:1e9, tried:false };
@@ -2304,7 +2306,7 @@ function launchMissile(from, kind, target){
     sfxPlay("missile-launch", { vol: kind==="radar" ? 0.55 : 0.4, rate: kind==="radar" ? 0.9 : 1.15 });
     var cp = clockPos(P.pos, P.yaw, from);
     warnShow((kind==="radar"?"SAM LAUNCH! ":"HEAT MISSILE! ")+cp.toUpperCase());
-    radio("<b>EW:</b> "+(kind==="radar"?"Missile launch":"Heat seeker")+", "+cp+"! Use "+(kind==="radar"?"chaff (C)":"flares (X)")+".", "r", (kind==="radar"?"Missile launch, ":"Heat seeker, ")+cp+"!");
+    radio("<b>AEO:</b> "+(kind==="radar"?"Missile launch":"Heat seeker")+", "+cp+"! "+(kind==="radar"?"Window (C)":"Break (X)")+"!", "r", (kind==="radar"?"Missile launch, ":"Heat seeker, ")+cp+"!");
   }
   burst(1.2, 400, 0.25, 0.6);
 }
@@ -2328,12 +2330,12 @@ function updateMissiles(dt){
       if (ang > 1e-4){ m.dir.lerp(want, Math.min(1, m.turn*dt/ang)).normalize(); }
       if (m.tgt==="plane"){
         if (d < 26){ explode(m.pos, true); boom(false); damage(m.kind==="radar"?(real()?28:22):(real()?18:14), "missile"); removeMissile(i); continue; }
-        if (d < 350 && d > m.prevD+0.5){ m.life = Math.min(m.life, 0.4); if (!m.missed){ m.missed = true; G.stats.beat++; radio("<b>EW:</b> Missile missed us!", "g"); } }
+        if (d < 350 && d > m.prevD+0.5){ m.life = Math.min(m.life, 0.4); if (!m.missed){ m.missed = true; G.stats.beat++; radio("<b>AEO:</b> Missile missed us!", "g"); } }
         m.prevD = d;
       } else if (d < 30){ explode(m.pos, false); if (m.tgt===quail && quail){ scene.remove(quail.obj); quail = null; radio("<b>EW:</b> They shot down our decoy. It did its job!", "g"); } if (m.fooled && !m.counted){ m.counted = true; G.stats.beat++; } removeMissile(i); continue; }
     }
     m.pos.addScaledVector(m.dir, m.spd*dt);
-    if (m.pos.y < groundAt(m.pos.x, m.pos.z) + 2){ explode(m.pos, false); if (m.tgt==="plane" || m.fooled){ if (!m.missed && !m.counted){ G.stats.beat++; radio("<b>EW:</b> Missile hit the ground!", "g"); } } removeMissile(i); continue; }
+    if (m.pos.y < groundAt(m.pos.x, m.pos.z) + 2){ explode(m.pos, false); if (m.tgt==="plane" || m.fooled){ if (!m.missed && !m.counted){ G.stats.beat++; radio("<b>AEO:</b> Missile went into the ground!", "g"); } } removeMissile(i); continue; }
     if (m.life <= 0){ explode(m.pos, false); if ((m.fooled || m.tgt==="plane") && !m.missed && !m.counted){ G.stats.beat++; } removeMissile(i); continue; }
     m.mesh.position.copy(m.pos); m.mesh.lookAt(V2.copy(m.pos).sub(m.dir)); // body along dir
     m.smoke -= dt; if (m.smoke <= 0){ m.smoke = S.gfx?0.035:0.07; puff(m.pos, { color:0xd8d8d8, size:3.5, grow:3, life:2.2, op:0.55 }); }
@@ -2367,10 +2369,18 @@ function updateFighters(dt){
       if (f.pos.y < groundAt(f.pos.x,f.pos.z)+2){ explode(f.pos, true); scene.remove(f.obj); fighters.splice(i,1); continue; }
       f.obj.position.copy(f.pos); continue;
     }
+    if (f.state!=="leave" && !P.dead){
+      var behind = FD.copy(FREL).normalize().dot(FW) > 0.3; // fighter is behind us
+      if (behind && d < 3200 && !f.warned){ f.warned = true; beep(1500,0.08,0.05,"square"); setTimeout(function(){ beep(1500,0.08,0.05,"square"); }, 160); radio("<b>AEO:</b> Red Steer contact, six o'clock, "+(d/1852).toFixed(1)+" miles, closing!", "r", "Red Steer contact. Six o'clock, closing."); }
+      // low behind a hill, the fighter loses sight of you
+      var agl0 = P.pos.y - groundAt(P.pos.x, P.pos.z), hid = agl0 < 90 && !canSee(f.pos, P.pos, 1e9);
+      f.hidT = hid ? (f.hidT||0) + dt : 0;
+      if (f.hidT > (real()?5:3.5) && !f.lost){ f.lost = true; f.state = "leave"; G.stats.bandits++; radio("<b>AEO:</b> "+f.name+" has lost us in the hills!", "g", "He's lost us."); }
+    }
     if (f.state==="leave" || f.t > 110 || P.dead){
       FWANT.copy(f.pos).sub(P.pos).setY(0).normalize(); FWANT.y = 0.2; f.spd = 300;
       if (d > 9500){ scene.remove(f.obj); fighters.splice(i,1); continue; }
-      if (f.state==="leave" && f.t > f.back && f.t < 110 && !P.dead) f.state = "in";
+      if (f.state==="leave" && !f.lost && f.t > f.back && f.t < 110 && !P.dead) f.state = "in";
     } else {
       var standoff = f.ms > 0 ? 1100 : 230;
       FT.copy(P.pos).addScaledVector(FW, -standoff); FT.y += f.ms>0 ? 60 : 12;
@@ -2382,8 +2392,9 @@ function updateFighters(dt){
         f.gun = real()?2.2:3; f.bursts++;
         for (var k=0;k<6;k++){ FD.copy(FREL).normalize(); FD.x += rnd(-0.03,0.03); FD.y += rnd(-0.03,0.03); FD.z += rnd(-0.03,0.03); FD.normalize(); shoot(f.pos.clone().addScaledVector(f.dir,8), FD, f.vel, "enemy"); }
         burst(0.25, 500, 0.12, 1); sfxPlay("gun-50cal", { vol:0.4, dur:0.9, rate:1.1 });
-        if (Math.random() < (real()?0.6:0.45)) damage(real()?6:4, "guns");
+        if (Math.random() < (P.breakT > 0 ? 0.12 : real()?0.6:0.45)) damage(real()?6:4, "guns");
         if (f.bursts >= 3){ f.state = "leave"; f.back = f.t + 8; f.bursts = 0; f.ms = 1; }
+        if (f.spoilt >= 2 && !f.lost){ f.lost = true; f.state = "leave"; G.stats.bandits++; radio("<b>AEO:</b> "+f.name+" is out of fuel and going home!", "g"); }
       }
     }
     var gy = groundAt(f.pos.x, f.pos.z); if (f.pos.y < gy + 90){ FWANT.y += (gy+90-f.pos.y)*0.02; FWANT.normalize(); }
@@ -2406,41 +2417,9 @@ function shoot(from, dir, baseVel, who){
   bullets.push(b);
   if (bullets.length > 140){ scene.remove(bullets[0].mesh); bullets.shift(); }
 }
-var gunCd = 0, aiGunCd = 0;
-function gunsStep(dt){
-  gunCd -= dt; aiGunCd -= dt;
-  var lvl = S.up.gun, rate = lvl>=3 ? 7 : 9 + lvl*3, cannon = lvl>=3;
-  var tail = V1.set(0,0.2,26).applyQuaternion(bomber.quaternion).add(P.pos);
-  var firing = G.station===2 && (mouse.down || keys.Space || held.fire);
-  if (G.station===2 && firing && gunCd <= 0 && !P.dead){
-    gunCd = 1/rate; var dir = aimDir(V2); dir.add(V3.set(rnd(-0.006,0.006),rnd(-0.006,0.006),rnd(-0.006,0.006))).normalize();
-    shoot(tail, dir, P.vel, "you"); gunSfx(cannon);
-  }
-  if (G.station!==2 && aiGunCd <= 0 && !P.dead){
-    var best = null, bd = 1700;
-    fighters.forEach(function(f){ if (f.state==="down") return; var dd = f.pos.distanceTo(P.pos); var back = V3.copy(f.pos).sub(P.pos).normalize().dot(fwd(V2)) < 0.2; if (back && dd < bd){ bd = dd; best = f; } });
-    if (best){
-      aiGunCd = 0.14; var tt = bd/950; var lead = V2.copy(best.pos).addScaledVector(V3.copy(best.vel).sub(P.vel), tt).sub(tail).normalize();
-      lead.add(V3.set(rnd(-0.07,0.07),rnd(-0.07,0.07),rnd(-0.07,0.07))).normalize();
-      shoot(tail, lead, P.vel, "ai"); if (Math.random()<0.5) gunSfx(cannon);
-    } else aiGunCd = 0.3;
-  }
-  var hitR = (real()?9:15) + (lvl>=2?4:0) + (cannon?4:0);
-  for (var i=bullets.length-1;i>=0;i--){
-    var b = bullets[i]; b.life -= dt;
-    var p0 = V3.copy(b.pos); b.pos.addScaledVector(b.vel, dt); b.mesh.position.copy(b.pos);
-    if (b.who!=="enemy"){
-      for (var j=0;j<fighters.length;j++){
-        var f = fighters[j]; if (f.state==="down") continue;
-        var sd = segPointDist(p0, b.pos, f.pos);
-        if (sd < hitR){ f.hp -= cannon?2:1; b.life = 0; puff(f.pos, { color:0xffd080, add:true, size:4, life:0.3, grow:1 });
-          if (f.hp <= 0){ f.state = "down"; f.t = 0; G.stats.bandits++; explode(f.pos, false); boom(false);
-            radio("<b>"+(b.who==="you"?"You":"Tail gunner")+":</b> Got him! "+f.name+" is going down. Good chute, the pilot is safe.", "g", "Got him! Bandit going down."); banner("BANDIT DOWN", "+250", 1400); }
-          break; }
-      }
-    }
-    if (b.life <= 0 || b.pos.y < groundAt(b.pos.x,b.pos.z)){ scene.remove(b.mesh); bullets.splice(i,1); }
-  }
+function gunsStep(dt){ // V-bombers carried no guns: just move the fighters' shells
+  for (var i=bullets.length-1;i>=0;i--){ var b = bullets[i]; b.life -= dt; b.pos.addScaledVector(b.vel, dt); b.mesh.position.copy(b.pos);
+    if (b.life <= 0 || b.pos.y < groundAt(b.pos.x,b.pos.z)){ scene.remove(b.mesh); bullets.splice(i,1); } }
 }
 function segPointDist(a, b, p){
   var abx=b.x-a.x, aby=b.y-a.y, abz=b.z-a.z, l=abx*abx+aby*aby+abz*abz;
@@ -2460,8 +2439,8 @@ function updatePen(dt){
       var st = stick(); steer = st.x; climb = S.inv ? -st.y : st.y;
       P.thr = clamp(P.thr + thrInput()*dt*0.5, 0.05, 1);
     } else {
-      // autopilot: steer to the next point and hug the ground
-      var w = R[Math.min(G.wpi,4)], dx = w.x-P.pos.x, dz = w.z-P.pos.z;
+      // autopilot: steer to the next point (or the nav radar's aim point) and hug the ground
+      var w = (G.wpi===3 && G.aim && !G.released) ? G.aim : R[Math.min(G.wpi,4)], dx = w.x-P.pos.x, dz = w.z-P.pos.z;
       var err = wrapA(Math.atan2(-dx,-dz) - P.yaw); steer = clamp(-err*2.2, -1, 1);
       P.thr += (0.8-P.thr)*dt;
     }
@@ -2470,18 +2449,19 @@ function updatePen(dt){
     if (G.station!==0){ var want = ah + 60; climb = clamp((want-P.pos.y)/22 - P.vel.y/45, -1, 1.7); }
     var predicted = P.pos.y + P.vel.y*1.5;
     if ((!real() || G.station!==0) && predicted < ah + 28 && climb < 0.6) climb = Math.max(climb, clamp((ah+40-predicted)/20, 0.3, 1.7));
+    if (P.breakT > 0){ P.breakT -= dt; steer = P.breakDir; climb = Math.max(climb, 0.15); }
     fly(dt, steer, climb);
     var gy = groundAt(P.pos.x, P.pos.z), agl = P.pos.y - gy;
     if (P.pos.y + P.vel.y*2 < ah + 6 && G.station===0) { warnShow("PULL UP!", true); say("Pull up!", "pullup", 4000); }
     if (agl < 3){
-      if (real() || P.hp <= 30){ P.pos.y = gy+3; explode(P.pos, true); return bailOut(real() ? "The bomber hit the ground. Luckily the crew bailed out just in time." : "The bomber scraped the hills once too often. The crew bailed out safely."); }
-      damage(30, "ground"); P.pos.y = gy + 25; P.pitch = 12*D2R; radio("<b>Co-pilot:</b> We hit the ground! Pull up!", "r", "We hit the ground!");
+      if (real() || P.hp <= 30){ P.pos.y = gy+3; explode(P.pos, true); return bailOut(real() ? "The bomber hit the ground. Luckily all five crew got out just in time." : "The bomber scraped the hills once too often. All five crew got out safely."); }
+      damage(30, "ground"); P.pos.y = gy + 25; P.pitch = 12*D2R; radio("<b>Co-pilot:</b> We touched the ground! Pull up!", "r", "We touched the ground!");
     }
     if (P.pos.y > 4500){ P.pos.y = 4500; P.pitch = Math.min(P.pitch, 0); }
     // fuel
     P.fuel = Math.max(0, P.fuel - dt*(real() ? 0.22+P.thr*0.35 : 0.12));
     if (P.fuel <= 0 && !G.noFuel){ G.noFuel = true; radio("<b>Pilot:</b> We're out of fuel! Gliding!", "r", "Out of fuel!"); }
-    if (G.noFuel && agl < 30) return bailOut("Out of fuel. The crew bailed out safely. Watch the fuel in Realistic mode.");
+    if (G.noFuel && agl < 30) return bailOut("Out of fuel. All five crew got out safely. Watch the fuel in Realistic mode.");
     if (agl < 100 && P.pos.z < 0) G.stats.lowT += dt;
     // damage smoke
     if (P.hp < P.hpMax*0.6){ P.smokeT -= dt; if (P.smokeT <= 0){ P.smokeT = 0.06; V2.copy(bomber.userData.exhaust[1]).applyQuaternion(bomber.quaternion).add(P.pos); puff(V2, { color:0x444444, size:5, grow:4, life:2.2, op:0.6 }); } }
@@ -2493,7 +2473,7 @@ function updatePen(dt){
   terrainUpdate(P.pos); cloudsFollow(cloudG, P.pos);
   // bomb doors
   var open = G.wpi===3 && !G.released && Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z) < 5000;
-  if (open && !G.doorsOpen){ G.doorsOpen = true; var bd = crewSeq("radio-4", "crew-30-seconds", 0.5, 0.1); radio("<b>Radar navigator:</b> Bomb doors open. Ready for release over the yellow circle.", null, bd?null:"Bomb doors open."); radio("<b>Radar navigator</b> (1958 recording): Thirty seconds to go.", null); }
+  if (open && !G.doorsOpen){ G.doorsOpen = true; var bd = crewSeq("radio-4", "crew-30-seconds", 0.5, 0.1); radio("<b>Nav radar:</b> Bomb doors open. On the run. Steady... steady...", null, "Bomb doors open. Steady."); }
   var dr = bomber.userData; var da = G.doorsOpen && !G.released ? 1.3 : 0;
   dr.doorL.rotation.z += (-da - dr.doorL.rotation.z)*dt*3; dr.doorR.rotation.z += (da - dr.doorR.rotation.z)*dt*3;
 
@@ -2549,22 +2529,25 @@ function updatePen(dt){
   // AI EW officer fires countermeasures (not as well as you)
   if (G.station!==1 && !P.dead) missiles.forEach(function(mm){
     if (mm.tgt!=="plane" || mm.aiTried) return; var dd2 = mm.pos.distanceTo(P.pos);
-    if (dd2 < 1300){ mm.aiTried = true; if (!mm.tried) deployCM(mm.kind==="radar"?"chaff":"flare", "ai"); }
+    if (dd2 < 1300){ mm.aiTried = true; if (!mm.tried){ if (mm.kind!=="radar" && G.station===0){ radio("<b>AEO:</b> Heat seeker closing! Break now, press X!", "r", "Break now!"); warnShow("BREAK! (X)"); } else deployCM(mm.kind==="radar"?"chaff":"flare", "ai"); } }
   });
 
   // ---- waypoints, target, exit ----
   var w2 = R[Math.min(G.wpi,4)], dw = Math.hypot(w2.x-P.pos.x, w2.z-P.pos.z);
-  if (G.wpi < 3 && dw < 1100){ G.wpi++; placeBeacons(); radio("<b>Navigator:</b> "+(G.wpi===3?"Turning for the target. Run-in heading set.":"Waypoint reached. Next leg."), null, G.wpi===3?"Turning for the target.":null); if (G.wpi===3 && crewCall("radio-3", 2.2)) radio("<b>Navigator</b> (1960s recording): Coming up on IP in one minute.", null); }
+  if (G.wpi < 3 && dw < 1100){ G.wpi++; placeBeacons(); radio("<b>Nav plotter:</b> "+(G.wpi===3?"Initial point. Turning on to the target.":"Turning point. Next leg."), null, G.wpi===3?"Turning on to the target.":null); if (G.wpi===3) radio("<b>Nav radar:</b> Target in sight on the radar. I'm laying the cross on it.", null); }
   if (G.wpi===3){
     var dT = Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z);
     objective(dT < G.relR ? "RELEASE NOW! (B)" : "Fly over the yellow circle and release the weapon");
     if (dT < G.relR && !G.released && !P.dead) setAct("RELEASE (B)", tryRelease, true); else setAct(null);
+    // the bombing computer releases automatically as the bomber reaches the nav radar's aim point
+    if (G.aim && !G.released && !P.dead){ var ax = G.aim.x-P.pos.x, az = G.aim.z-P.pos.z; fwd(V2); var along = ax*V2.x + az*V2.z, cross = Math.abs(ax*V2.z - az*V2.x), thr = P.speed*1.25;
+      if (along < thr && along > thr-120 && cross < G.relR*0.8) tryRelease(true); }
     if (dT < G.relR) G.passed = true;
-    if (!G.pdiCall && !G.released && dT < G.relR + 1400){ G.pdiCall = true; if (crewCall("crew-pdi")) radio("<b>Crew</b> (1958 recording): PDI right... PDI centre... offsets check.", null); }
-    if (G.passed && dT > G.relR + 900 && !G.released){ G.passed = false; radio("<b>Radar navigator:</b> Missed the release point! Come round again.", "r", "Missed it. Come round again."); }
+    if (!G.pdiCall && !G.released && dT < G.relR + 1400){ G.pdiCall = true; radio("<b>Nav radar:</b> Left, left... steady... right a touch... steady...", null, "Left left. Steady. Steady."); }
+    if (G.passed && dT > G.relR + 900 && !G.released){ G.passed = false; radio("<b>Nav radar:</b> Dummy run, we missed the release point! Come round again.", "r", "Dummy run. Come round again."); }
   } else if (G.wpi===4){
     objective(G.flash && G.flash.t < 6 ? "Turn away from the flash, full power!" : "Fly to the green exit point");
-    if (dw < 1000 && !G.ending){ G.ending = true; missileWarnOff(); radio("<b>Navigator:</b> We're out! Heading home.", "g", "We made it out. Heading home."); setTimeout(function(){ if (G.phase==="pen") endMission(true); }, 1600); }
+    if (dw < 1000 && !G.ending){ G.ending = true; missileWarnOff(); radio("<b>Nav plotter:</b> We're clear! Course for home.", "g", "We're clear. Course for home."); setTimeout(function(){ if (G.phase==="pen") endMission(true); }, 1600); }
   } else objective(G.det > 60 ? "They can see you! Get lower and use the hills" : "Fly low to "+wpName());
   if (weapon) weaponStep(dt);
   if (G.flash && !G.flash.done) flashStep(dt);
@@ -2582,21 +2565,21 @@ function updatePen(dt){
     var bear = wrapA(Math.atan2(-(w2.x-P.pos.x), -(w2.z-P.pos.z)) - P.yaw);
     $("wptArrow").style.transform = "rotate("+(-bear/D2R)+"deg)";
     var stb = document.querySelectorAll(".st");
-    stb[1].classList.toggle("alert", tracking>0 && G.station!==1);
-    stb[2].classList.toggle("alert", nearF>0 && G.station!==2);
+    stb[1].classList.toggle("alert", (tracking>0 || nearF>0) && G.station!==1);
+    stb[2].classList.toggle("alert", G.wpi===3 && !G.released && G.station!==2);
     $("chaffN").textContent = P.chaff; $("flareN").textContent = P.flares; $("decoyN").textContent = P.quails;
     $("heatBar").style.width = P.heat+"%"; $("jamTxt").textContent = P.hot ? "TOO HOT" : P.jam ? "JAMMING" : "OFF";
-    ["chaff","flare","quail"].forEach(function(id){ var e = $("tb_"+id); if (e) e.querySelector("span").nextSibling.textContent = { chaff:"CHAFF "+P.chaff, flare:"FLARES "+P.flares, quail:"DECOY "+P.quails }[id]; });
+    ["chaff","flare","quail"].forEach(function(id){ var e = $("tb_"+id); if (e) e.querySelector("span").nextSibling.textContent = { chaff:"WINDOW "+P.chaff, flare:"BREAK "+P.flares, quail:"GREEN PALM "+P.quails }[id]; });
     var je = $("tb_jam"); if (je) je.classList.toggle("go", P.jam);
     $("scoreTxt").textContent = fmt(liveScore());
   }
   if (G.station===1){ scopeT -= dt; if (scopeT <= 0){ scopeT = 0.05; drawScope(); } }
-  if (G.station===2) gunnerHud(dt);
+  aimStep(dt); if (G.palmT > 0) G.palmT -= dt;
+  if (G.station===2) h2sHud(dt);
 
   // ---- engine sound and camera ----
   engineSet(0.45+P.thr*0.5, G.station!==0);
-  if (G.station===2) tailCam();
-  else if (G.station===1) chaseCam(dt, 120, 42, 60);
+  if (G.station===1 || G.station===2) chaseCam(dt, 120, 42, 60);
   else chaseCam(dt, 64, 15, 40);
   shakeCam(dt);
 }
@@ -2610,10 +2593,10 @@ function gauges(agl){
 }
 
 /* ---------- release and the flash (abstract: light, a shock ring and a score) ---------- */
-function tryRelease(){
+function tryRelease(auto){
   if (G.phase!=="pen" || G.wpi!==3 || G.released || P.dead) return;
   var R = G.route, dT = Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z);
-  if (dT > G.relR){ radio("<b>Radar navigator:</b> Not yet! Wait for the yellow circle.", "r"); return; }
+  if (!auto && dT > G.relR){ radio("<b>Nav radar:</b> Not yet! Wait for the yellow circle.", "r"); return; }
   G.released = true; setAct(null);
   var g = new THREE.Group(); var body = cyl(0.6,0.6,3.6,8,MAT.white); g.add(body);
   var ch = new THREE.Mesh(new THREE.SphereGeometry(3,10,6,0,TAU,0,Math.PI/2), MAT.chute); ch.position.y = 4; ch.visible = false; g.add(ch);
@@ -2621,7 +2604,7 @@ function tryRelease(){
   g.position.copy(weapon.pos); scene.add(g);
   banner("WEAPON AWAY!", "Turn away and go to full power", 2400);
   var ba = crewCall("crew-bombs-away");
-  radio("<b>Radar navigator:</b> Weapon away! Turn away, full power!", "g", ba ? null : "Weapon away! Full power, turn away!");
+  radio("<b>Nav radar:</b> "+(auto?"Bomb gone!":"Weapon away!")+" Turn away, full power!", "g", "Bomb gone! Full power, turn away!");
   G.wpi = 4; placeBeacons();
 }
 function weaponStep(dt){
@@ -2635,7 +2618,7 @@ function weaponStep(dt){
     if (w.pos.y < gy + 2){ w.landed = true; w.pos.y = gy+2; w.lt = w.t;
       var R = G.route, acc = Math.hypot(w.pos.x-R[3].x, w.pos.z-R[3].z);
       G.stats.acc = acc; G.stats.hit = acc < G.relR*1.4; G.stats.bull = acc < G.relR*0.45;
-      radio("<b>Radar navigator:</b> Weapon down. "+Math.round(acc)+" m from the aim point. Flash in five seconds!", null);
+      radio("<b>Nav radar:</b> Weapon down, "+Math.round(acc)+" m from the target. Flash in five seconds! Anti-flash screens!", null);
     }
   } else if (w.t - w.lt > 5 && !G.flash){ startFlash(w.pos.clone()); scene.remove(w.g); weapon = null; }
 }
@@ -2664,7 +2647,81 @@ function flashStep(dt){
   if (f.t > 15){ scene.remove(f.g); f.done = true; if (hemi) hemi.intensity = TOD[G.mis.tod].hemiI; }
 }
 
-/* ---------- EW radar scope ---------- */
+/* ---------- Nav Radar: the H2S Mk 9 bombing radar ----------
+   A plan-position scope: the beam sweeps round and paints the ground. Hills facing the bomber
+   shine bright, the far side of hills sits in radar shadow, water is dark, and the target shows
+   as a bright cluster. The nav radar lays the cross on the target echo; the autopilot follows it
+   and the bombing computer releases when the bomber reaches the aim point. */
+var H2S = { c:null, x:null, sw:0, rng:12000 };
+function h2sInit(){
+  if (H2S.c) return;
+  H2S.c = document.createElement("canvas"); H2S.c.width = H2S.c.height = 300; H2S.x = H2S.c.getContext("2d");
+  H2S.x.fillStyle = "#020a05"; H2S.x.fillRect(0,0,300,300);
+}
+// paint one sector of the scope (called every frame while the nav radar station is open)
+function h2sPaint(dt){
+  h2sInit(); var x = H2S.x, R0 = 150, rng = H2S.rng, s = R0/rng, steps = 46;
+  var from = H2S.sw, to = H2S.sw + dt*2.4;
+  for (var a = from; a < to; a += 0.02){
+    var ca = Math.cos(a), sa = Math.sin(a);
+    // fade the old picture along this bearing a little (persistence of the phosphor)
+    x.strokeStyle = "rgba(2,10,5,.55)"; x.lineWidth = 4; x.beginPath(); x.moveTo(R0,R0); x.lineTo(R0+ca*R0, R0+sa*R0); x.stroke();
+    var maxEl = -1e9, ay = P.pos.y;
+    for (var k=1;k<=steps;k++){
+      var r = k/steps*rng, sx = ca*r, sy = sa*r;          // scope coords: up = ahead
+      var c2 = Math.cos(P.yaw), s2 = Math.sin(P.yaw);
+      var wx = P.pos.x + (sx*c2 + sy*s2), wz = P.pos.z + (-sx*s2 + sy*c2);
+      var h = H(wx, wz), el = (h - ay)/r;
+      var lit = 0;
+      if (h <= 1) lit = 0.04;                                // water: almost no echo
+      else if (el > maxEl){ var hn = H(wx - ca*60, wz - sa*60); lit = clamp(0.25 + (h-hn)*0.02 + h/2200, 0.12, 1); } // facing slopes shine
+      else lit = 0.02;                                       // radar shadow behind hills
+      maxEl = Math.max(maxEl, el);
+      x.fillStyle = "rgba(110,255,150,"+(lit*0.85).toFixed(3)+")"; x.fillRect(R0+sx*s-2.2, R0+sy*s-2.2, 4.4, 4.4);
+    }
+  }
+  H2S.sw = to % TAU;
+}
+function h2sToScope(p){ var dx = p.x-P.pos.x, dz = p.z-P.pos.z, c2 = Math.cos(P.yaw), s2 = Math.sin(P.yaw); return [ (dx*c2 - dz*s2), (dx*s2 + dz*c2) ]; }
+function h2sHud(dt){
+  var cv = $("h2s"); if (!cv) return; var x = cv.getContext("2d"), W = cv.width, R0 = W/2, s = R0/H2S.rng;
+  h2sPaint(dt);
+  // move the cross with the arrows or stick on the run-in
+  if (G.wpi===3 && G.aim && !G.released){ var st = stick(), k = 380*dt*(real()?0.8:1);
+    var c2 = Math.cos(P.yaw), s2 = Math.sin(P.yaw), dsx = st.x*k, dsy = -st.y*k;
+    G.aim.x += dsx*c2 + dsy*s2; G.aim.z += -dsx*s2 + dsy*c2; }
+  x.save(); x.beginPath(); x.arc(R0,R0,R0-2,0,TAU); x.clip();
+  x.drawImage(H2S.c, 0, 0, W, W);
+  // target echo: a bright cluster of buildings
+  var tq = h2sToScope(G.route[3]);
+  if (tq[0]*tq[0]+tq[1]*tq[1] < H2S.rng*H2S.rng){ x.fillStyle = "rgba(200,255,210,.95)"; for (var i=0;i<7;i++){ var ox = Math.sin(i*2.3)*5, oy = Math.cos(i*1.7)*5; x.fillRect(R0+tq[0]*s+ox-2, R0+tq[1]*s+oy-2, 4, 4); } }
+  // range rings, heading line and sweep
+  x.strokeStyle = "rgba(120,255,160,.35)"; x.lineWidth = 1.5; for (var r=1;r<=3;r++){ x.beginPath(); x.arc(R0,R0,R0*r/3,0,TAU); x.stroke(); }
+  x.beginPath(); x.moveTo(R0,R0); x.lineTo(R0, 0); x.stroke();
+  x.strokeStyle = "rgba(170,255,190,.8)"; x.lineWidth = 2; x.beginPath(); x.moveTo(R0,R0); x.lineTo(R0+Math.cos(H2S.sw)*R0, R0+Math.sin(H2S.sw)*R0); x.stroke();
+  // the nav radar's cross (aim point)
+  if (G.aim){ var q = h2sToScope(G.aim); var ax = R0+q[0]*s, ay = R0+q[1]*s; x.strokeStyle = "#ffe066"; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(ax-12,ay); x.lineTo(ax+12,ay); x.moveTo(ax,ay-12); x.lineTo(ax,ay+12); x.stroke(); x.beginPath(); x.arc(ax,ay,5,0,TAU); x.stroke(); }
+  x.restore();
+  x.fillStyle = "rgba(160,255,190,.85)"; x.font = "bold 15px Nunito, sans-serif"; x.fillText("H2S Mk 9 · 12 km", 12, 20);
+  var err = G.aim ? Math.round(Math.hypot(G.aim.x-G.route[3].x, G.aim.z-G.route[3].z)) : 0;
+  $("ammoTxt").textContent = G.wpi===3 ? (G.released ? "Weapon away" : "Cross on target? off by " + err + " m") : G.wpi===4 ? "Heading for the exit" : "Waiting for the run-in";
+}
+// the aim point: starts off the target by the error of the dead-reckoned position and drifts with the wind
+function aimStep(dt){
+  if (G.wpi!==3 || G.released) return;
+  var T = G.route[3];
+  if (!G.aim){ var a = rnd(0,TAU), e = rnd(380,620) - 60*S.up.gun; G.aim = { x:T.x+Math.cos(a)*e, z:T.z+Math.sin(a)*e }; G.drift = { x:rnd(-1,1), z:rnd(-1,1) }; }
+  var dw = (real()?14:8) * (1 - 0.2*S.up.gun);
+  G.aim.x += G.drift.x*dw*dt; G.aim.z += G.drift.z*dw*dt;
+  if (G.station!==2){ // the AI nav radar walks the cross on to the target, but never perfectly
+    var good = 0.35 + 0.12*S.up.gun, tx = T.x + (G.aiOff ? G.aiOff.x : 0), tz = T.z + (G.aiOff ? G.aiOff.z : 0);
+    if (!G.aiOff){ var b = rnd(0,TAU), m = rnd(70,160) - 18*S.up.gun; G.aiOff = { x:Math.cos(b)*m, z:Math.sin(b)*m }; tx = T.x+G.aiOff.x; tz = T.z+G.aiOff.z; }
+    G.aim.x += (tx - G.aim.x)*Math.min(1, dt*good); G.aim.z += (tz - G.aim.z)*Math.min(1, dt*good);
+  }
+}
+
+/* ---------- AEO radar scope ---------- */
 function drawScope(){
   var c = $("scope"), x = c.getContext("2d"), W = c.width, R0 = W/2, rng = 14000, s = R0/rng;
   x.clearRect(0,0,W,W);
@@ -2717,7 +2774,7 @@ function gunnerHud(dt){
 /* ---------- scoring and the end ---------- */
 function liveScore(){
   var s = G.sc, st = G.stats;
-  return (s.scramble + s.refuel + s.code + Math.round(st.lowT*3) + st.bandits*250 + st.beat*100 + (G.flash && st.hit ? 1000 + Math.round(600*(1-clamp((st.acc||0)/G.relR,0,1))) : 0));
+  return (s.scramble + s.refuel + s.code + Math.round(st.lowT*3) + st.bandits*200 + st.beat*100 + (G.flash && st.hit ? 1000 + Math.round(600*(1-clamp((st.acc||0)/G.relR,0,1))) : 0));
 }
 function endMission(win, why){
   if (G.phase==="result") return;
@@ -2726,7 +2783,7 @@ function endMission(win, why){
   var st = G.stats, s = G.sc, rows = [], tot = 0;
   function row(n, v){ if (v){ rows.push('<span>'+n+'</span><b>'+fmt(v)+'</b>'); tot += v; } }
   row("Fast scramble", s.scramble); row("Smooth refuelling", s.refuel); row("Go code checked", s.code);
-  row("Low flying", Math.round(st.lowT*3)); row("Bandits shot down x"+st.bandits, st.bandits*250); row("Missiles beaten x"+st.beat, st.beat*100);
+  row("Low flying", Math.round(st.lowT*3)); row("Fighters shaken off x"+st.bandits, st.bandits*200); row("Missiles beaten x"+st.beat, st.beat*100);
   var stars = 0, whyTxt = [];
   if (win){
     if (st.hit){ row("Target hit", 1000); row("Accuracy", Math.round(600*(1-clamp(st.acc/G.relR,0,1)))); }
@@ -2739,7 +2796,7 @@ function endMission(win, why){
   if (real()){ var bonus = Math.round(tot*0.5); row("Realistic mode x1.5", bonus); }
   rows.push('<span class="tot">Total</span><b class="tot">'+fmt(tot)+'</b>');
   var pay = Math.round(tot/(win?10:20));
-  rows.push('<span>Mission pay</span><b style="color:#46d36f">$'+fmt(pay)+'</b>');
+  rows.push('<span>Sortie pay</span><b style="color:#46d36f">£'+fmt(pay)+'</b>');
   S.pay += pay; S.flown++;
   var i = G.mi;
   if (win && st.hit){
@@ -2756,7 +2813,7 @@ function endMission(win, why){
   $("resWhy").textContent = win ? (st.hit ? (whyTxt.length ? "Tip: "+whyTxt.join(", ")+"." : "Perfect sortie!") : "You got home, but the target was missed. Release over the yellow circle.") : (why || "");
   $("resTally").innerHTML = rows.join("");
   $("btnNext").classList.toggle("hide", !(win && st.hit && i+1 < MISSIONS.length));
-  if (win && st.hit && window.PhatCoin) try { PhatCoin.earn("win", Math.min(5, stars+2), "a successful bombing mission"); } catch(e){}
+  if (win && st.hit && window.PhatCoin) try { PhatCoin.earn("win", Math.min(5, stars+2), "a successful V-bomber sortie"); } catch(e){}
   submitScore();
   setTimeout(function(){ showScreen("scrResult"); show("hud", false); }, win ? 600 : 200);
 }
@@ -2764,14 +2821,14 @@ function totalScore(){ var t = 0; for (var i=0;i<MISSIONS.length;i++) t += S.bes
 function submitScore(){ try { if (window.Leaderboard && Leaderboard.submit && totalScore() > 0) Leaderboard.submit(totalScore()); } catch(e){} }
 
 /* ================= menus ================= */
-var SCREENS = ["scrTitle","scrMissions","scrBrief","scrUp","scrSettings","scrHow","scrResult","scrPause"];
+var SCREENS = ["scrAc","scrTitle","scrMissions","scrBrief","scrUp","scrSettings","scrHow","scrResult","scrPause"];
 var backTo = "scrTitle";
-function showScreen(id){ SCREENS.forEach(function(s){ $(s).classList.toggle("hide", s!==id); }); if (id==="scrTitle") refreshTitle(); if (id==="scrMissions") drawMissions(); if (id==="scrUp") drawUps(); if (id==="scrSettings") drawSettings(); }
+function showScreen(id){ SCREENS.forEach(function(s){ $(s).classList.toggle("hide", s!==id); }); if (id==="scrTitle") refreshTitle(); if (id==="scrMissions") drawMissions(); if (id==="scrUp") drawUps(); if (id==="scrSettings") drawSettings(); if (id==="scrAc") drawAc(); }
 function starsTotal(){ var t = 0; for (var i=0;i<MISSIONS.length;i++) t += S.stars[i]||0; return t; }
 function nextMission(){ for (var i=0;i<S.unlocked;i++) if (!S.best[i]) return i; return Math.min(S.unlocked, MISSIONS.length)-1; }
 function refreshTitle(){
   $("titleStars").textContent = starsTotal()+" / 30 stars · £"+fmt(S.pay)+" pay · "+(S.mode==="real"?"Realistic":"Arcade")+" mode";
-  $("btnPlay").textContent = "FLY MISSION "+(nextMission()+1);
+  $("btnPlay").textContent = "FLY SORTIE "+(nextMission()+1)+" IN THE "+ACFT[acType()].short.toUpperCase();
 }
 function drawMissions(){
   var h = "";
@@ -2782,23 +2839,33 @@ function drawMissions(){
   $("misList").innerHTML = h;
   $("misList").querySelectorAll(".mis").forEach(function(b){ b.addEventListener("click", function(){ startMission(+b.dataset.i); }); });
 }
+function drawAc(){
+  var h = "";
+  ACK.forEach(function(k){ var A = ACFT[k], on = acType()===k;
+    h += '<div class="up" style="align-items:flex-start'+(on?';border-color:#ffcb3d':'')+'"><div class="tx"><b>'+A.name+(on?' ✅':'')+'</b><span>'+A.blurb+'</span>'
+      + '<span style="opacity:.8;font-size:12px;margin-top:4px;display:block">Span '+A.span+' · length '+A.len+' · '+A.eng+' ('+A.thrust+') · crew of 5 · first flew '+A.first+'</span>'
+      + '<span style="opacity:.8;font-size:12px;display:block">In the game: '+(A.spd>1?'fastest':A.spd<1?'a little slower':'quick')+', '+(A.turn>1.1?'turns like a fighter':'steady in the turn')+', '+(A.hp>1.05?'very tough':'tough')+'</span></div>'
+      + '<button class="buy'+(on?' on':'')+'" data-ac="'+k+'">'+(on?'FLYING':'FLY IT')+'</button></div>'; });
+  $("acList").innerHTML = h;
+  $("acList").querySelectorAll("[data-ac]").forEach(function(b){ b.addEventListener("click", function(){ S.ac = b.dataset.ac; save(); beep(880,0.1,0.06,"sine"); drawAc(); menuShow(); }); });
+}
 function drawUps(){
-  $("upPay").textContent = "$"+fmt(S.pay);
+  $("upPay").textContent = "£"+fmt(S.pay);
   var h = "";
   UPS.forEach(function(u){
     var lv = S.up[u.id], max = lv >= 3, c = max ? 0 : u.cost[lv];
     h += '<div class="up"><div class="ic">'+u.ic+'</div><div class="tx"><b>'+u.name+'</b><span>'+u.d[lv]+(max?"":" → "+u.d[lv+1])+'</span><div class="pips">'+[0,1,2].map(function(k){ return '<i class="'+(k<lv?"on":"")+'"></i>'; }).join("")+'</div></div>'
-      + '<button class="buy" data-u="'+u.id+'"'+(max||S.pay<c?' disabled':'')+'>'+(max?"MAX":"$"+fmt(c))+'</button></div>';
+      + '<button class="buy" data-u="'+u.id+'"'+(max||S.pay<c?' disabled':'')+'>'+(max?"MAX":"£"+fmt(c))+'</button></div>';
   });
   h += '<h3 style="font-size:20px;margin-top:14px">Paint</h3>';
   PAINTS.forEach(function(p, i){
     var own = S.paints.indexOf(i) >= 0, on = S.paint===i;
-    h += '<div class="up"><div class="ic"><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#'+p.top.toString(16).padStart(6,"0")+';border:3px solid #'+p.belly.toString(16).padStart(6,"0")+'"></span></div><div class="tx"><b>'+p.name+'</b><span>'+(i===3?"Gold for George's crew":"")+'</span></div>'
-      + '<button class="buy'+(on?" on":"")+'" data-p="'+i+'"'+(!own && S.pay<p.cost?' disabled':'')+'>'+(on?"ON":own?"USE":"$"+fmt(p.cost))+'</button></div>';
+    h += '<div class="up"><div class="ic"><span style="display:inline-block;width:30px;height:30px;border-radius:8px;background:#'+p.top.toString(16).padStart(6,"0")+';border:3px solid #'+p.belly.toString(16).padStart(6,"0")+'"></span></div><div class="tx"><b>'+p.name+'</b><span>'+(p.d||"")+'</span></div>'
+      + '<button class="buy'+(on?" on":"")+'" data-p="'+i+'"'+(!own && S.pay<p.cost?' disabled':'')+'>'+(on?"ON":own?"USE":"£"+fmt(p.cost))+'</button></div>';
   });
   $("upList").innerHTML = h;
   $("upList").querySelectorAll("[data-u]").forEach(function(b){ b.addEventListener("click", function(){ var u = UPS.filter(function(x){ return x.id===b.dataset.u; })[0], lv = S.up[u.id]; if (lv>=3 || S.pay < u.cost[lv]) return; S.pay -= u.cost[lv]; S.up[u.id]++; save(); beep(880,0.1,0.06,"sine"); drawUps(); }); });
-  $("upList").querySelectorAll("[data-p]").forEach(function(b){ b.addEventListener("click", function(){ var i = +b.dataset.p, p = PAINTS[i]; if (S.paints.indexOf(i)<0){ if (S.pay < p.cost) return; S.pay -= p.cost; S.paints.push(i); } S.paint = i; save(); beep(880,0.1,0.06,"sine"); drawUps(); if (menuBomber) repaintBomber(menuBomber, i); }); });
+  $("upList").querySelectorAll("[data-p]").forEach(function(b){ b.addEventListener("click", function(){ var i = +b.dataset.p, p = PAINTS[i]; if (S.paints.indexOf(i)<0){ if (S.pay < p.cost) return; S.pay -= p.cost; S.paints.push(i); } S.paint = i; save(); beep(880,0.1,0.06,"sine"); drawUps(); menuShow(); }); });
 }
 function seg(id, key, conv){
   var el = $(id); el.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", String(S[key])===b.dataset.v);
@@ -2808,6 +2875,9 @@ function drawSettings(){ seg("segMode","mode"); seg("segInv","inv",Number); seg(
 
 $("btnPlay").onclick = function(){ audio(); startMission(nextMission()); };
 $("btnMissions").onclick = function(){ showScreen("scrMissions"); };
+$("btnAc").onclick = function(){ G.acFromBrief = false; showScreen("scrAc"); };
+$("btnAcBack").onclick = function(){ if (G.acFromBrief){ G.acFromBrief = false; showBrief(); } else showScreen("scrTitle"); };
+$("btnBriefAc").onclick = function(){ G.acFromBrief = true; showScreen("scrAc"); };
 $("btnUpgrades").onclick = function(){ backTo = "scrTitle"; showScreen("scrUp"); };
 $("btnSettings").onclick = function(){ showScreen("scrSettings"); };
 $("btnHow").onclick = function(){ showScreen("scrHow"); };
@@ -2835,16 +2905,21 @@ function togglePause(){
 function cleanup(){ hfStop(); missileWarnOff(); klaxon(false); engineStop(); show("codeBox", false); setAct(null); show("hud", false); $("fade").classList.remove("on"); }
 document.addEventListener("visibilitychange", function(){ if (document.hidden && !G.paused && G.phase!=="menu" && G.phase!=="result") togglePause(); });
 
-/* ---- menu backdrop: a B-52 flying over the clouds ---- */
+/* ---- menu backdrop: your V-bomber flying over the clouds ---- */
 var menuBomber = null;
 function toMenu(){
   cleanup(); G.phase = "menu"; freshScene(); setupSky(scene, "dusk");
   scene.fog.near = 2000; scene.fog.far = 14000;
   var sea = new THREE.Mesh(new THREE.PlaneGeometry(60000,60000), lam(0x2b4a66)); sea.rotation.x = -Math.PI/2; scene.add(sea);
   cloudG = clouds(scene, 40, 600, 1300, 7000, 0xffd8c0);
-  menuBomber = makeBomber(S.paint); menuBomber.userData.gear.visible = false; menuBomber.position.set(0,1800,0); scene.add(menuBomber);
+  menuShow();
   G.t = 0;
   showScreen("scrTitle");
+}
+function menuShow(){ // the chosen V-bomber flies past over the clouds
+  if (G.phase!=="menu") return;
+  var z = menuBomber ? menuBomber.position.z : 0; if (menuBomber) scene.remove(menuBomber);
+  menuBomber = makeBomber(S.paint); menuBomber.userData.gear.visible = false; menuBomber.position.set(0,1800,z); scene.add(menuBomber);
 }
 function updateMenu(dt){
   G.t += dt;
@@ -2884,7 +2959,7 @@ function hudFlight(){
 /* ---- boot ---- */
 toMenu();
 requestAnimationFrame(frame);
-try { if (window.Leaderboard && Leaderboard.mount) Leaderboard.mount({ el:"lb", game:GAME, dir:"desc", unit:"pts", title:"Alert Force 1962 · total score" }); } catch(e){}
+try { if (window.Leaderboard && Leaderboard.mount) Leaderboard.mount({ el:"lb", game:GAME, dir:"desc", unit:"pts", title:"V-Force 1962 · total score" }); } catch(e){}
 // debug hooks for testing
 window.AF = { view:function(t,v,paint,opt){ G.phase="view"; showScreen(null); freshScene(); setupSky(scene,"day"); var gr=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), lam(0x6b7a52)); gr.rotation.x=-Math.PI/2; scene.add(gr); bomber=makeBomber(paint||0,t,opt||{}); bomber.position.y=ACFT[t].gearH; scene.add(bomber); camera.fov=40; camera.updateProjectionMatrix(); camera.position.set(v[0],v[1]+ACFT[t].gearH,v[2]); camera.lookAt(0,ACFT[t].gearH*0.6,(v[3]||0)); return bomber.userData.type; }, showCode:showCode, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, ref:function(){ return { light:G.light, push:+(G.push||0).toFixed(2), c:G.inContact, fuel:Math.round(P.fuel), done:G.refDone, rel:V3.copy(P.pos).sub(G.tk).sub(CONTACT).toArray().map(function(v){return +v.toFixed(1);}), t:+G.t.toFixed(1), cam:camera.position.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}), dp:G.dPos.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}) }; }, ts:function(n){ G.ts=n; }, camAt:function(x,y,z,lx,ly,lz){ G.paused=true; camera.position.set(x,y,z); camera.lookAt(lx,ly,lz); }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
 })();

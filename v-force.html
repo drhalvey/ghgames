@@ -464,6 +464,7 @@ body.ckOn #gauges{display:none!important}
       <p>💣 <b>The bomb run, as it really worked:</b> the bomb doors open a few seconds before release and a small camera view shows the bay. Vulcans and Victors carried the big white <b>Yellow Sun Mk 2</b>; RAF Germany Valiants carried the American <b>Mk 28</b>. In this game the weapon comes down on parachutes and a timer gives you time to get away. Close the <b>anti-flash screens</b> over the windows so the flash cannot dazzle you, and fly on the instrument dial. Light arrives at once, but the <b>shock wave</b> and the sound travel at about the speed of sound, so they reach you many seconds later. Fly straight away at full power so it only gives you a bump.</p>
       <p>📡 <b>AEO</b> (Air Electronics Officer): watch the Red Steer tail warning radar and your scope. C drops <b>Window</b> (strips of foil that fool radar missiles), X calls a hard <b>break</b> (a sharp turn that shakes off heat-seeking missiles), J switches on the <b>jammers</b> (they get hot) and V fires up <b>Green Palm</b>, which drowns out the fighters' radio so their controllers cannot steer them to you. These keys work from any station.</p>
       <p>🎯 <b>Nav Radar:</b> the H2S radar picture of the ground. On the run to the target, keep the cross on the target echo with the arrows. The autopilot follows your cross, and the better your aim, the closer the weapon lands. Press B to release, or let the bombing computer do it.</p>
+      <p>📜 <b>October 1962, as it really was:</b> Prime Minister Macmillan put Bomber Command at <b>Alert Condition 3</b>: about 140 V-bombers, each with one Yellow Sun bomb, armed and at 15 minutes' readiness. He chose not to go to Condition 2 (scattering the bombers to airfields all over Britain) because that might have looked like getting ready to strike first. Bases were sealed by armed patrols and crews lived in caravans beside their aircraft. Soviet missiles could reach the bases in about 15 minutes and radar would give only about 4 minutes' warning, so a tannoy call sent crews sprinting to the bomber. One button gave a <b>mass rapid start</b> of all four engines and the bomber could be rolling in under two minutes. On a real sortie the bombers climbed east at full power to a <b>start line</b> over the Baltic about an hour after take-off, so every attack was timed together. At set points the AEO jammed the four fighter radio channels with a high-pitched screech, and jammed missile radars, which needed about a minute of clear radar to lock on. Sixty miles out the nav radar updated the bombing computer, the anti-flash blinds went over every window, and the bomb doors opened by themselves two miles short. After release the crew had just over a minute to get clear, in a steep escape turn to put the tail to the flash. Thankfully none of this ever happened: the crisis ended peacefully on 28 October.</p>
       <p>V-bombers had no guns at all. Their defence was flying low, fast and high, and the AEO's jammers.</p>
       <p>On phones and tablets use the stick on the left and the buttons on the right.</p>
       <p>🔊 <b>Sounds:</b> each bomber has its own engine voice, made in your browser to match recordings of the real aircraft, including the famous Vulcan howl. Some general jet roar and radio sounds come from public-domain US government films.</p>
@@ -1867,6 +1868,7 @@ function showBrief(){
     + '<ul><li>Aircraft: <b>'+A.name+'</b> '+A.serial+', on QRA at '+A.base+'</li>'
     + '<li>'+(m.tod==="night"?"Night":"dusk"===m.tod?"Dusk":"Daylight")+' over '+({tundra:"open tundra",forest:"forest and hills",snow:"snow and frozen fjords",mountain:"high mountains"})[m.theme]+'</li>'
     + '<li>'+m.radars+' radar sites, '+m.sams+' missile sites'+(m.patrol?', '+m.patrol+' fighter patrols':'')+'</li>'
+    + '<li>Bomber Command is at <b>Alert Condition 3</b>: armed, 15 minutes\' readiness, crews in caravans beside the aircraft.</li>'
     + '<li>Scramble from the ORP, plug into the Valiant tanker, check the Bomber Controller\'s orders, then go in low.</li></ul>'
     + '<div style="margin-top:8px;font-size:13px;opacity:.85">🎖 '+A.fact+'</div>';
   showScreen("scrBrief");
@@ -1966,7 +1968,7 @@ function climbAboard(){
   G.stats.scrambleT = G.t; klaxon(false);
   var A = ACFT[acType()];
   objective("Strapped in. Wait for the Bomber Controller");
-  radio("<b>Captain:</b> Crew aboard, door shut, strapped in. " + A.short + " at readiness zero five.", null, "Crew aboard. Strapped in.");
+  radio("<b>Captain:</b> Crew aboard, door shut, strapped in. Straps were laid out and helmets plugged in, ready. " + A.short + " at readiness zero five.", null, "Crew aboard. Strapped in.");
   G.rsT = setTimeout(function(){ if (G.phase!=="scramble") return;
     readiness("RS 02", "dc2"); G.rs = 2; G.rs2 = G.t; beep(660,0.25,0.06,"sine");
     controller("Readiness zero two. Readiness zero two.", "Readiness zero two! Start engines.");
@@ -2545,7 +2547,8 @@ function toggleJam(){
   if (G.phase!=="pen" || P.dead) return;
   if (P.hot){ radio("<b>AEO:</b> Jammers too hot. Let them cool!", "r"); return; }
   P.jam = !P.jam; beep(P.jam?900:400, 0.12, 0.06, "sine");
-  radio(P.jam ? "<b>AEO:</b> Red Shrimp and Blue Diver on. Jamming." : "<b>AEO:</b> Jammers off.", null);
+  if (P.jam){ beep(2600, 0.35, 0.025, "sawtooth"); beep(3100, 0.3, 0.02, "square"); }
+  radio(P.jam ? "<b>AEO:</b> Red Shrimp and Blue Diver on. Jamming the missile radars, a screech on all four fighter channels." : "<b>AEO:</b> Jammers off.", null);
 }
 function launchQuail(){ // Green Palm: a loud buzz on the fighters' radio, so their ground controllers cannot talk them on to you
   if (G.phase!=="pen" || P.dead) return;
@@ -2736,8 +2739,8 @@ function updatePen(dt){
   syncBomber();
   terrainUpdate(P.pos); cloudsFollow(cloudG, P.pos);
   // bomb doors
-  var open = G.wpi===3 && !G.released && Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z) < 5000;
-  if (open && !G.doorsOpen){ G.doorsOpen = true; bayShow(true, "BOMB BAY CAMERA"); motorSfx(); var bd = crewSeq("radio-4", "crew-30-seconds", 0.5, 0.1); radio("<b>Nav radar:</b> Bomb doors open. On the run. Steady... steady...", null, "Bomb doors open. Steady."); }
+  var open = G.wpi===3 && !G.released && Math.hypot(R[3].x-P.pos.x, R[3].z-P.pos.z) < 3200;
+  if (open && !G.doorsOpen){ G.doorsOpen = true; bayShow(true, "BOMB BAY CAMERA"); motorSfx(); var bd = crewSeq("radio-4", "crew-30-seconds", 0.5, 0.1); radio("<b>Nav radar:</b> Two miles. Bomb doors opening automatically. On the run. Steady... steady...", null, "Bomb doors open. Steady."); }
   G.doorK = clamp((G.doorK||0) + ((G.doorsOpen && (!G.released || (weapon && weapon.t < 2.2))) ? dt/1.6 : -dt/2.2), 0, 1); setDoors(bomber, G.doorK);
 
   // ---- jammer ----
@@ -2899,6 +2902,7 @@ function tryRelease(auto){
   banner("WEAPON AWAY!", "Anti-flash screens (T), then full power", 2600);
   var ba = crewCall("crew-bombs-away");
   radio("<b>Nav radar:</b> "+(auto?"Bomb gone!":"Weapon away!")+" "+wName()+" released. Doors closing. Screens, Captain!", "g", ba ? null : "Bomb gone! Screens, Captain!");
+  setTimeout(function(){ if (G.phase==="pen") radio("<b>Captain:</b> Escape turn! Steep turn away, tail to the flash. Just over a minute to get clear.", null, "Escape turn! Tail to the flash."); }, 2600);
   G.wpi = 4; placeBeacons(); bayShow(true, "WEAPON CAMERA");
   if (!G.curt.want) setAct("ANTI-FLASH SCREENS (E)", function(){ curtainSet(true); }, true);
 }

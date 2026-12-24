@@ -165,8 +165,9 @@ function audio() {
   return AC;
 }
 // the sound rests while muted, paused or hidden, which also saves battery
-function wake() { if (!AC) return; var run = !S.mute && !G.paused && !document.hidden; try { if (run && AC.state === "suspended") AC.resume(); else if (!run && AC.state === "running") AC.suspend(); } catch (e) {} }
+function wake() { if (!AC) return; var run = !S.mute && !G.paused && !document.hidden; try { if (run && AC.state !== "running") { var q = AC.resume(); if (q && q.catch) q.catch(function () {}); } else if (!run && AC.state === "running") AC.suspend(); } catch (e) {} }
 document.addEventListener("visibilitychange", wake);
+["pointerdown", "keydown"].forEach(function (e) { addEventListener(e, function () { if (!AC && !S.mute) audio(); }, { once: true, capture: true }); }); // browsers only allow sound after a touch or a key
 function mute(m) { if (!AC) return; B.master.gain.setTargetAtTime(m ? 0 : 0.8, now(), 0.02); clearTimeout(mute.t); if (m) mute.t = setTimeout(wake, 150); else wake(); }
 
 /* ---- made sounds: ask the Worker, fall back to doing it here ---- */
@@ -255,10 +256,10 @@ function engines(dt, P) {
   lp("roar", "roar_" + ty, A_, 1).set(rv, (0.8 + r * 0.26) * dp, IN ? 230 + r * 330 : TL ? 700 + r * 900 : (900 + r * 6500) * (0.35 + 0.65 * dist), 0.25);
   lp("film", "@engine-roar-loop", A_, 1).set(pw * dist * (IN ? 0.07 : TL ? 0.16 : 0.2) * c.roar, (0.82 + r * 0.26) * dp, IN ? 500 : 1300 + r * 3200, 0.3);
   lp("whine", "whine_" + ty, A_, 1).set((0.25 + 0.75 * r) * on * c.whine * dist * (IN ? 0.16 : TL ? 0.1 : 0.45 + 0.75 * (1 - behind)), (0.42 + r * 0.6) * dp, IN ? 1900 : 9000, 0.35);
-  lp("cabin", "cabin_" + ty, A_, 1).set((IN ? 0.17 + r * 0.34 : TL ? 0.13 + r * 0.2 : 0) * (r > 0.02 ? 1 : 0), 0.72 + r * 0.3, 900 + r * 2300, 0.35);
+  lp("cabin", "cabin_" + ty, A_, 1).set((IN ? 0.15 + r * 0.29 : TL ? 0.13 + r * 0.2 : 0) * (r > 0.02 ? 1 : 0), 0.72 + r * 0.3, 900 + r * 2300, 0.35);
   lp("drone", "@cockpit-drone-loop", A_, 0).set(IN || TL ? 0.05 + r * 0.13 : 0, 0.9 + r * 0.12, 0, 0.4);
   lp("crk", "crackle", A_, 1).set((wet * 0.85 + 0.25 * clamp((r - 0.6) / 0.3, 0, 1)) * c.crack * dist * (IN ? 0.05 : 0.22 + 0.3 * behind), (0.9 + r * 0.2) * dp, IN ? 500 : 5200, 0.4);
-  if (c.howl) { var pk = Math.exp(-Math.pow((r - 0.8) / 0.105, 2)), wob = Math.sin(D.t * 1.9) * 0.008 + Math.sin(D.t * 0.63) * 0.012; lp("howl", "howl", A_, 1).set((pk * 0.44 + 0.035 * r) * dist * (IN ? 0.26 : TL ? 0.3 : 0.8 + 0.35 * (1 - behind)) * on, (0.7 + r * 0.38 + wob) * dp, IN ? 1100 : 7000, 0.3); }
+  if (c.howl) { D.held = Math.abs(want - D.rpm) < 0.01 ? (D.held || 0) + dt : 0; var pk = (0.28 + 0.72 * Math.exp(-Math.max(0, D.held - 5) / 4)) * Math.exp(-Math.pow((r - 0.8) / 0.105, 2)), wob = Math.sin(D.t * 1.9) * 0.008 + Math.sin(D.t * 0.63) * 0.012; lp("howl", "howl", A_, 1).set((pk * 0.44 + 0.035 * r) * dist * (IN ? 0.26 : TL ? 0.3 : 0.8 + 0.35 * (1 - behind)) * on, (0.7 + r * 0.38 + wob) * dp, IN ? 1100 : 7000, 0.3); }
 }
 function airframe(dt, P) {
   var fly = P && !P.ground && G.phase !== "result" && G.phase !== "menu", sp = P && fly ? P.speed || 0 : P && P.ground ? (P.speed || 0) * 0.5 : 0, IN = D.view !== "out", k = clamp((sp - 25) / 230, 0, 1);
@@ -314,7 +315,7 @@ function flak(p) { // a shell bursting: crack, then thump, then bits on the skin
   if (d < 170) { shot("patter", clamp(60 / d, 0.08, 0.55), { at: del + 0.06, rate: rnd(0.85, 1.2) }); shot("rattle", clamp(45 / d, 0.05, 0.4), { at: del + 0.03, rate: rnd(0.9, 1.1) }); }
 }
 function explodeAt(p, big) { if (D.t === D.exT) return; D.exT = D.t; D.exN = 1; if (!ok()) return; var d = where(p); if (d > 9000) return; shot(big ? "boomS" : "thump", clamp((big ? 330 : 190) / d, 0.03, 0.8), { at: Math.min(6, d / 343), lp: 500 + 13000 * Math.exp(-d / 600), rate: rnd(0.85, 1.1), pan: where.p, to: B.world }); }
-function boom(big) { if (!audio()) return; if (big) { shot("boomL", 0.95, { must: 1, to: B.air }); return; } if (D.t === D.exT) return; shot("boomS", 0.5, { rate: rnd(0.95, 1.1), to: B.world }); }
+function boom(big) { if (!audio()) return; if (big) { shot("boomL", 0.8, { must: 1, to: B.air }); return; } if (D.t === D.exT) return; shot("boomS", 0.5, { rate: rnd(0.95, 1.1), to: B.world }); }
 function rumble(len, vol) { // the long roll after the shock wave
   if (!audio()) return; shot("rollL", clamp(vol, 0.05, 0.95), { at: len > 8 ? 0.35 : 0, rate: len > 8 ? 0.86 : 1.2, must: 1, rev: 0.35 }); if (len > 8) { shot("rollL", 0.4, { at: 7.5, rate: 0.72, must: 1, lp: 160 }); shot("rattle", 0.5, { at: 0.1, rate: 0.8 }); shot("rattle", 0.4, { at: 0.6, rate: 0.7 }); D.quake = 1; } }
 function thunder(d) { later(d / 343, function () { if (G.phase === "menu" || G.phase === "result") return; shot("thunderA", clamp(1700 / d, 0.2, 0.75), { lp: 260 + 9000 * Math.exp(-d / 1500), rate: rnd(0.85, 1.05), pan: rnd(-0.5, 0.5), to: B.world, must: 1 }); }); } // sound takes three seconds a kilometre, so count after the flash
@@ -344,19 +345,19 @@ function headset(P) {
   if (P && P.jam && pen) { lp("jam", "bed", U_, 1).set(panel ? 0.09 : 0.035, 1.5 + Math.sin(D.t * 5) * 0.4, 2600, 0.05); } else if (L.jam) L.jam.set(0);
   lp("bell", "bell", A_, 0).set(pen && P && !P.dead && !hid("fireBtn") ? 0.24 : 0, 1, 0, 0.03);
 }
-function klaxon(on) { if (!audio()) return; D.klax = on ? 1 : 0; if (!on && T.kl) { try { T.kl.g.gain.setTargetAtTime(0, now(), 0.04); T.kl.s.stop(now() + 0.25); tidy(T.kl.s, T.kl.g); } catch (e) {} T.kl = null; } klaxStep(); }
+function klaxon(on) { if (!on && !AC || !audio()) return; D.klax = on ? 1 : 0; if (!on && T.kl) { try { T.kl.g.gain.setTargetAtTime(0, now(), 0.04); T.kl.s.stop(now() + 0.25); tidy(T.kl.s, T.kl.g); } catch (e) {} T.kl = null; } klaxStep(); }
 function klaxStep() { if (!D.klax || T.kl) { if (T.kl && T.kl.uk) to(T.kl.q, S.mute ? 0 : 0.34, 0.1); return; }
   if (X.british) { var b = need("klax"); if (!b) return; var s = AC.createBufferSource(); s.buffer = b; s.loop = true; var g = gain(0.34, B.world); s.connect(g); s.start(); T.kl = { s: s, g: g, uk: 1, q: par(g.gain, 0.34) }; }
   else { var k = sfxPlay("klaxon", { vol: 0.5, loop: true, ls: 10.6, le: 13.6 }); if (k) { T.kl = k; } } }
 
 /* ---- the missile silo ---- */
 function silo() {
-  var on = D.amb ? 1 : 0; lp("vent", "vent", A_, 0).set(on ? 0.2 : 0, 1, 0, 0.6); lp("lift", "launch", A_, 1).set(D.roar ? 0.95 : 0, D.roar ? 1 : 0.8, D.roar ? 5200 : 500, D.roar ? 0.7 : 2); lp("liftc", "crackle", A_, 1).set(D.roar ? 0.4 : 0, 0.75, 6000, D.roar ? 1 : 1.5);
+  var on = D.amb ? 1 : 0; lp("vent", "vent", A_, 0).set(on ? 0.2 : 0, 1, 0, 0.6); lp("lift", "launch", A_, 1).set(D.roar ? 0.8 : 0, D.roar ? 1 : 0.8, D.roar ? 5200 : 500, D.roar ? 0.7 : 2); lp("liftc", "crackle", A_, 1).set(D.roar ? 0.4 : 0, 0.75, 6000, D.roar ? 1 : 1.5);
   if (on && Math.random() < 0.004) shot("latch", rnd(0.04, 0.1), { rate: rnd(0.5, 0.9), rev: 0.8, pan: rnd(-0.8, 0.8) }); // the building creaks on its springs
 }
 function clang() { if (!audio()) return; shot("clang", 0.8, { rev: 0.7, must: 1 }); shot("thump", 0.4); }
-function motor(dur, f0, f1, vol) { if (!audio()) return; shot("hyd", (vol || 0.06) * 2.2, { dur: dur, rate: f0 / 90, rate2: f1 / 90, lp: 1500, rev: 0.3, must: 1 }); nz(0, dur, 95, (vol || 0.06) * 2.2, 1, "lowpass", 0.6); shot("latch", 0.3, { at: dur, rev: 0.5 }); }
-function hiss(dur, vol) { if (audio()) nz(0, dur, 3400, (vol || 0.05) * 1.4, 0.5, "bandpass", 0.5, 2300); }
+function motor(dur, f0, f1, vol) { if (!audio()) return; shot("hyd", (vol || 0.06) * 5, { dur: dur, rate: f0 / 90, rate2: f1 / 90, lp: 2200, rev: 0.4, must: 1 }); nz(0, dur, 240, (vol || 0.06) * 2.2, 1, "lowpass", 0.6); shot("latch", 0.3, { at: dur, rev: 0.5 }); }
+function hiss(dur, vol) { if (audio()) nz(0, dur, 3400, (vol || 0.05) * 3.5, 0.4, "bandpass", 0.5, 2300); }
 function chime() { if (!audio()) return; tone(0, 0.7, 660, 660, 0.05, "sine", 0, B.air); tone(0.38, 0.9, 523, 523, 0.05, "sine", 0, B.air); shot("pno69", 0.12, { rev: 0.6, rate: 0.75 }); shot("pno69", 0.12, { at: 0.38, rev: 0.6, rate: 0.595 }); nz(0, 0.06, 2000, 0.06, 1); }
 function gens() { if (!audio()) return; for (var i = 0; i < 26; i++) shot("thump", 0.24 * Math.min(1, 0.4 + i * 0.05), { at: 0.6 * Math.log(1 + i * 0.75) + i * 0.055, rate: 1.7, rev: 0.25 }); shot("hyd", 0.12, { dur: 5, rate: 0.2, rate2: 0.55, lp: 900 }); }
 
@@ -428,7 +429,7 @@ var CUES = { // each is called once every sixteenth note: i is the count, t the 
 var cue = null, dying = [];
 function pick(P) {
   var ph = G.phase; if (SND.war) return "silo"; if (ph === "result") return D.won ? "won" : "lost"; if (G.code && !hid("codeBox")) return "code";
-  if (ph === "menu") return "menu"; if (ph === "scramble" || ph === "takeoff") return ph; if (ph === "refuel") return "sky"; if (ph === "land") return "home"; if (ph === "silo") return "silo"; if (ph === "siloTop") return D.roar ? "after" : "silo";
+  if (ph === "menu") return "menu"; if (ph === "scramble" || ph === "takeoff") return ph; if (ph === "refuel") return "sky"; if (ph === "land") return "home"; if (ph === "silo") return "silo"; if (ph === "siloTop") return D.flown ? "after" : "silo";
   if (ph === "pen") return G.flash && G.flash.t < 45 ? "after" : "pen"; return null;
 }
 function danger(dt, P) {
@@ -448,8 +449,8 @@ function music(P) {
 /* ================= once a frame ================= */
 function step(dt) {
   if (!AC) return; D.t += dt; D.acc += dt; if (Q.length) for (var i = Q.length - 1; i >= 0; i--) if (Q[i].t <= D.t) { var q = Q.splice(i, 1)[0]; q.f(); }
-  if (D.acc < 0.045 || AC.state !== "running") return; dt = D.dt = D.acc; D.acc = 0; var P = X.plane();
-  if (D.ph !== G.phase) { D.ph = G.phase; if (G.phase === "menu" || G.phase === "result") { Q = []; if (P) D.won = !P.dead && !X.failed(); } if (G.phase === "menu") { D.eng = false; preload(); } if (G.phase === "pen" || G.phase === "land" || G.phase === "takeoff") late(); D.hp = null; if (G.phase === "siloTop") ["launch", "clang", "crackle", "boomL", "rollL", "vent"].forEach(need); if (G.phase === "silo") ["vent", "clang", "ir_silo", "launch"].forEach(need); }
+  if (D.acc < 0.045) return; if (AC.state !== "running") { if (D.acc > 0.6) { D.acc = 0; wake(); } return; } dt = D.dt = D.acc; D.acc = 0; var P = X.plane();
+  if (D.ph !== G.phase) { D.ph = G.phase; if (G.phase === "menu" || G.phase === "result") { Q = []; if (P) D.won = !P.dead && !X.failed(); } if (G.phase === "menu") { D.eng = false; D.rpm = Math.min(D.rpm, 0.1); preload(); } if (G.phase === "pen" || G.phase === "land" || G.phase === "takeoff") late(); D.hp = null; if (G.phase === "siloTop") ["launch", "clang", "crackle", "boomL", "rollL", "vent"].forEach(need); if (G.phase === "silo") D.flown = 0; if (G.phase === "silo") ["vent", "clang", "ir_silo", "launch"].forEach(need); }
   space(); speech(dt); listen(P, dt); engines(dt, P); airframe(dt, P); traffic(P); nearRocket(); headset(P); klaxStep(); silo(); danger(dt, P); music(P);
 }
 function bind(W) { // the shared world draws the shells and the explosions; listen in, so each one sounds where it is seen
@@ -457,8 +458,8 @@ function bind(W) { // the shared world draws the shells and the explosions; list
 }
 SND = { SFX: SFX, B: B, D: D, voice: null, war: false, audio: audio, get ctx() { return AC; }, get ui() { return B.ui; }, wake: wake, mute: mute, step: step, bind: bind, noise: function () { return noise(); }, sfxLoad: sfxLoad, sfxPlay: sfxPlay, crewCall: crewCall, crewSeq: crewSeq, hush: hush, key: key, squelch: squelch,
   engineStart: engineStart, engineSet: engineSet, engineStop: engineStop, klaxon: klaxon, beep: beep, burst: burst, boom: boom, rumble: rumble, thunder: thunder, doors: doorsS, gear: gear, flaps: flaps, release: release, latch: boomLatch, samWarn: samWarn, gun: gun, pop: pop, warn: warn, warnOff: warnOff, cartStart: cartStart,
-  ambOn: function () { if (audio()) D.amb = 1; }, ambOff: function () { D.amb = 0; }, roar: function (on) { if (audio()) D.roar = on ? 1 : 0; }, chime: chime, gens: gens, clang: clang, motor: motor, hiss: hiss,
-  play: shot, tone: tone, noiseShot: nz, need: need, pending: function () { return jobs.length; }, stats: function () { var n = 0, k; for (k in L) if (L[k].s) n++; return { loops: n, em: EM.filter(function (e) { return e.o; }).length, shots: AC ? room4() : 0, cue: cue && cue.n, notes: cue ? cue.k : 0, dying: dying.length, danger: +D.danger.toFixed(2), rpm: +D.rpm.toFixed(2), view: D.view, room: D.room, buf: Object.keys(BUF).length }; } };
+  ambOn: function () { if (audio()) D.amb = 1; }, ambOff: function () { D.amb = 0; }, roar: function (on) { if ((on || AC) && audio()) { D.roar = on ? 1 : 0; if (on) D.flown = 1; } }, chime: chime, gens: gens, clang: clang, motor: motor, hiss: hiss,
+  play: shot, tone: tone, noiseShot: nz, need: need, pending: function () { return jobs.length; }, stats: function () { var n = 0, k; for (k in L) if (L[k].s) n++; return { loops: n, em: EM.filter(function (e) { return e.o; }).length, shots: AC ? room4() : 0, dop: EM.filter(function (e) { return e.o; }).map(function (e) { return +e.k.toFixed(2); }), cue: cue && cue.n, notes: cue ? cue.k : 0, dying: dying.length, danger: +D.danger.toFixed(2), rpm: +D.rpm.toFixed(2), view: D.view, room: D.room, buf: Object.keys(BUF).length }; } };
 return SND;
 };
 window.BomberSound.lib = lib;

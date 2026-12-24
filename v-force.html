@@ -448,6 +448,7 @@ body.ckOn #gauges{display:none!important}
     <div class="opt"><div>Flying<span>Arcade is easy. Realistic has fuel limits, a smaller refuelling box, no ground help and heavier controls. Realistic scores x1.5.</span></div><div class="seg" id="segMode"><button data-v="arcade">ARCADE</button><button data-v="real">REALISTIC</button></div></div>
     <div class="opt"><div>Up arrow<span>Normal: up arrow climbs. Pilot: up arrow pushes the nose down, like a real stick.</span></div><div class="seg" id="segInv"><button data-v="0">NORMAL</button><button data-v="1">PILOT</button></div></div>
     <div class="opt"><div>Crew voices<span>The crew call out missiles and fighters. Uses a British voice if your device has one.</span></div><div class="seg" id="segVoice"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+    <div class="opt"><div>Music<span>Quiet music that follows the mission.</span></div><div class="seg" id="segMusic"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
     <div class="opt"><div>Graphics<span>Low is quicker on older phones.</span></div><div class="seg" id="segGfx"><button data-v="0">LOW</button><button data-v="1">HIGH</button></div></div>
     <button class="big grey" id="btnSetBack" style="margin-top:14px">BACK</button>
   </div>
@@ -504,6 +505,7 @@ body.ckOn #gauges{display:none!important}
 <script src="bomber-nature.js"></script>
 <script src="bomber-aircraft.js"></script>
 <script src="bomber-ground.js"></script>
+<script src="bomber-sound.js"></script>
 <script src="gear.js"></script>
 <script src="leaderboard.js"></script>
 <script>
@@ -530,7 +532,7 @@ function rnd(a,b){ return a+Math.random()*(b-a); }
 function fmt(n){ return Math.round(n).toLocaleString("en-GB"); }
 
 /* ---------------- save ---------------- */
-var S = { v:1, unlocked:1, stars:[], best:[], pay:0, up:{ ecm:0, cm:0, armour:0, gun:0, engine:0, decoy:0 }, paint:0, paints:[0], ac:"vulcan", mode:"arcade", inv:0, voice:1, gfx:-1, mute:0, flown:0, wins:0 };
+var S = { v:1, unlocked:1, stars:[], best:[], pay:0, up:{ ecm:0, cm:0, armour:0, gun:0, engine:0, decoy:0 }, paint:0, paints:[0], ac:"vulcan", mode:"arcade", inv:0, voice:1, music:1, gfx:-1, mute:0, flown:0, wins:0 };
 try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in o) S[k]=o[k]; } } catch(e){}
 for (var k2 in { ecm:0, cm:0, armour:0, gun:0, engine:0, decoy:0 }) if (S.up[k2]==null) S.up[k2]=0;
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -584,143 +586,17 @@ function onResize(){ renderer.setSize(innerWidth, innerHeight, false); camera.as
 addEventListener("resize", onResize);
 
 /* ---------------- audio ---------------- */
-var AC = null, master = null, eng = null, klax = null, warnT = null;
-function audio(){
-  if (AC) { if (AC.state==="suspended") AC.resume(); return AC; }
-  try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ return null; }
-  master = AC.createGain(); master.gain.value = S.mute?0:0.8; master.connect(AC.destination);
-  sfxPreload();
-  return AC;
-}
-/* real 1958 sounds, cut from the US Air Force film "Power of Decision"
-   (Special Film Project 416, public domain). Synth sounds stay as a fallback. */
-var SFX = {}, SFXP = {};
-function sfxLoad(name){
-  if (SFX[name]) return Promise.resolve(SFX[name]); if (SFXP[name]) return SFXP[name];
-  SFXP[name] = fetch((name.indexOf("vf-")===0 ? "sounds/v-force/" : "sounds/alert-force/") + name + ".mp3").then(function(r){ if (!r.ok) throw 0; return r.arrayBuffer(); })
-    .then(function(b){ return new Promise(function(res, rej){ AC.decodeAudioData(b, res, rej); }); })
-    .then(function(buf){ SFX[name] = buf; return buf; }).catch(function(){ return null; });
-  return SFXP[name];
-}
-function sfxPreload(){ ["engine-roar-loop","takeoff-roar","teletype","flyby-low","cockpit-drone-loop","gun-50cal","fighter-pass","missile-launch"].concat(VF_SFX).forEach(sfxLoad); }
+/* every sound and the music live in bomber-sound.js; these are the names the game calls */
+var AC = null, master = null;
+var SND = BomberSound({ get G(){ return G; }, S:S, british:true, type:function(){ return (bomber && bomber.userData.type) || acType(); }, plane:function(){ return P; }, play:function(){ return PLAY; }, camera:function(){ return camera; }, bomber:function(){ return bomber || null; }, cockpit:function(){ return ckOk(); },
+  missiles:function(){ return missiles; }, fighters:function(){ return fighters; }, sites:function(){ return sites; }, lead:function(){ return aiBomber; }, tanker:function(){ return tanker; }, ground:function(x,z){ return groundAt(x,z); }, wx:function(){ return W.cur.wx; }, failed:function(){ return G.won===false; } });
+var SFX = SND.SFX, sfxLoad = SND.sfxLoad, sfxPlay = SND.sfxPlay, crewCall = SND.crewCall, crewSeq = SND.crewSeq, radioKey = SND.key, radioTail = SND.squelch, noise = SND.noise;
+var engineStart = SND.engineStart, engineSet = SND.engineSet, engineStop = SND.engineStop, klaxon = SND.klaxon, beep = SND.beep, burst = SND.burst, boom = SND.boom, rumble = SND.rumble;
+var motorSfx = SND.doors, gearSfx = SND.gear, flapSfx = SND.flaps, releaseSfx = SND.release, boomSfx = SND.latch, samWarn = SND.samWarn, gunSfx = SND.gun, popSfx = SND.pop, missileWarn = SND.warn, missileWarnOff = SND.warnOff, cartStart = SND.cartStart;
 /* real V-bomber sounds: short clips of 1950s/60s RAF film with no voices or music (see sounds/v-force/SOURCES.txt) */
-var VF_SFX = ["vf-valiant-engines","vf-vulcan-flypast","vf-victor-low-flyby","vf-victor-flypast-a","vf-victor-flypast-b","vf-victor-flypast-c"];
 function vfFly(t, vol){ var n = t==="vulcan" ? "vf-vulcan-flypast" : t==="victor" ? (Math.random()<0.5 ? "vf-victor-low-flyby" : "vf-victor-flypast-"+"abc"[Math.floor(Math.random()*3)]) : "vf-valiant-engines"; return SFX[n] ? sfxPlay(n, { vol:vol }) : null; }
-/* play two voice calls back to back (crewCall stops the one before, so this chains them) */
-function crewSeq(a, b, gap, delay){ return false; if (S.mute || !S.voice) return false; if (!SFX[a]){ sfxLoad(a); sfxLoad(b); return crewCall(b, delay); }
-  var v = sfxPlay(a, { vol:1, at:delay||0 }); if (!v) return false; if (sfxVoice) try { sfxVoice.s.stop(); } catch(e){} sfxVoice = v;
-  setTimeout(function(){ if (sfxVoice===v) crewCall(b, 0); }, ((delay||0) + SFX[a].duration + (gap||0.4))*1000); return true; }
-var sfxVoice = null;
-function crewCall(name, delay){ // the American film voices are not used in the British game
-  return false; if (S.mute || !S.voice) return false; if (!SFX[name]){ sfxLoad(name); return false; }
-  if (sfxVoice) try { sfxVoice.s.stop(); } catch(e){}
-  sfxVoice = sfxPlay(name, { vol:1, at:delay||0 }); return !!sfxVoice;
-}
-function sfxPlay(name, o){
-  o = o || {}; if (!AC) return null; var buf = SFX[name]; if (!buf){ sfxLoad(name); return null; }
-  var s = AC.createBufferSource(); s.buffer = buf; var g = AC.createGain(); g.gain.value = o.vol==null ? 0.8 : o.vol;
-  s.connect(g); g.connect(o.dest || master);
-  if (o.loop){ s.loop = true; s.loopStart = o.ls || 0.06; s.loopEnd = o.le || (buf.duration - 0.08); }
-  if (o.rate) s.playbackRate.value = o.rate;
-  var t = AC.currentTime + (o.at || 0); s.start(t, o.off || 0); if (o.dur) s.stop(t + o.dur);
-  return { s:s, g:g };
-}
-var noiseBuf = null;
-function noise(){ if (noiseBuf) return noiseBuf; var n=AC.sampleRate*2; noiseBuf=AC.createBuffer(1,n,AC.sampleRate); var d=noiseBuf.getChannelData(0), b=0; for (var i=0;i<n;i++){ var w=Math.random()*2-1; b=(b+0.02*w)/1.02; d[i]=b*3.5*0.6+w*0.4; } return noiseBuf; }
-function engineStart(){
-  if (!audio() || eng) return;
-  var src = AC.createBufferSource(); src.buffer = noise(); src.loop = true;
-  var lp = AC.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=400;
-  var g = AC.createGain(); g.gain.value=0;
-  var hum = AC.createOscillator(); hum.type="sawtooth"; hum.frequency.value=55;
-  var hl = AC.createBiquadFilter(); hl.type="lowpass"; hl.frequency.value=180;
-  var hg = AC.createGain(); hg.gain.value=0;
-  var wh = AC.createOscillator(); wh.type="sine"; wh.frequency.value=900;
-  var wg = AC.createGain(); wg.gain.value=0;
-  src.connect(lp); lp.connect(g); g.connect(master);
-  hum.connect(hl); hl.connect(hg); hg.connect(master);
-  wh.connect(wg); wg.connect(master);
-  src.start(); hum.start(); wh.start();
-  eng = { src:src, lp:lp, g:g, hum:hum, hg:hg, wh:wh, wg:wg, type:(bomber && bomber.userData.type) || acType() };
-  /* the type's own voice: the Vulcan's intake howl (a hollow, rising wail that peaks around 80% power),
-     the Victor's high Conway whine and the Valiant's Avon moan. Made from filtered noise and two whistles. */
-  var A = ACFT[eng.type];
-  var hs = AC.createBufferSource(); hs.buffer = noise(); hs.loop = true;
-  var hb1 = AC.createBiquadFilter(); hb1.type = "bandpass"; hb1.frequency.value = 1400; hb1.Q.value = 9;
-  var hb2 = AC.createBiquadFilter(); hb2.type = "bandpass"; hb2.frequency.value = 2100; hb2.Q.value = 12;
-  var hw = AC.createGain(); hw.gain.value = 0;
-  hs.connect(hb1); hs.connect(hb2); hb1.connect(hw); hb2.connect(hw); hw.connect(master);
-  var w1 = AC.createOscillator(); w1.type = "sine"; w1.frequency.value = A.whine;
-  var w2 = AC.createOscillator(); w2.type = "triangle"; w2.frequency.value = A.whine*1.5;
-  var lfo = AC.createOscillator(); lfo.frequency.value = 0.35; var lg = AC.createGain(); lg.gain.value = A.whine*0.012; lfo.connect(lg); lg.connect(w1.frequency); lg.connect(w2.frequency);
-  var wg2 = AC.createGain(); wg2.gain.value = 0; w1.connect(wg2); w2.connect(wg2); wg2.connect(master);
-  hs.start(); w1.start(); w2.start(); lfo.start();
-  eng.hs = hs; eng.hb1 = hb1; eng.hb2 = hb2; eng.hw = hw; eng.w1 = w1; eng.w2 = w2; eng.lfo = lfo; eng.wg2 = wg2;
-}
-function engineSet(level, inside){
-  if (!eng) return;
-  var t = AC.currentTime;
-  if (!eng.roar && SFX["engine-roar-loop"]){ // real 1958 jet roar under the synth engine
-    eng.rf = AC.createBiquadFilter(); eng.rf.type = "lowpass"; eng.rf.frequency.value = 3000; eng.rf.connect(master);
-    eng.roar = sfxPlay("engine-roar-loop", { vol:0, loop:true, dest:eng.rf, off:Math.random()*10 });
-  } else if (!eng.roar) sfxLoad("engine-roar-loop");
-  if (!eng.drone && SFX["cockpit-drone-loop"]){ eng.drone = sfxPlay("cockpit-drone-loop", { vol:0, loop:true, off:Math.random()*8 }); }
-  if (eng.drone) eng.drone.g.gain.setTargetAtTime(inside ? level*0.45 : 0, t, 0.3);
-  var R = !!eng.roar;
-  if (R){ eng.roar.g.gain.setTargetAtTime(level*(inside?0.5:0.85), t, 0.25); eng.roar.s.playbackRate.setTargetAtTime(0.82+level*0.3, t, 0.4); eng.rf.frequency.setTargetAtTime(inside?900+level*900:2200+level*3000, t, 0.2); }
-  eng.g.gain.setTargetAtTime(level*(inside?0.28:0.42)*(R?0.45:1), t, 0.2);
-  eng.lp.frequency.setTargetAtTime(250+level*(inside?500:1100), t, 0.2);
-  eng.hum.frequency.setTargetAtTime(45+level*30, t, 0.3);
-  eng.hg.gain.setTargetAtTime(level*0.05, t, 0.2);
-  eng.wh.frequency.setTargetAtTime(700+level*900, t, 0.3);
-  eng.wg.gain.setTargetAtTime(level*0.012, t, 0.3);
-  if (eng.hw){
-    var A = ACFT[eng.type], pk = Math.exp(-Math.pow((level-0.8)/0.17, 2)); // the howl swells around 80% power
-    var hv = (0.012 + A.howl*0.11*pk + A.howl*0.02*level)*(inside?0.3:1);
-    eng.hw.gain.setTargetAtTime(hv, t, 0.35);
-    var hf = A.howl > 0.7 ? 1150 + level*1150 : 1500 + level*1300;
-    eng.hb1.frequency.setTargetAtTime(hf, t, 0.6); eng.hb2.frequency.setTargetAtTime(hf*1.52, t, 0.6);
-    eng.w1.frequency.setTargetAtTime(A.whine*(0.45+level*0.7), t, 0.5); eng.w2.frequency.setTargetAtTime(A.whine*(0.45+level*0.7)*1.5, t, 0.5);
-    eng.wg2.gain.setTargetAtTime((0.004 + level*(A.howl > 0.7 ? 0.007 : 0.016))*(inside?0.4:1), t, 0.4);
-  }
-}
-function engineStop(){ if (!eng) return; try { if (eng.hs){ eng.hs.stop(); eng.w1.stop(); eng.w2.stop(); eng.lfo.stop(); } eng.src.stop(); eng.hum.stop(); eng.wh.stop(); if (eng.roar) eng.roar.s.stop(); if (eng.drone) eng.drone.s.stop(); } catch(e){} eng=null; }
-function klaxon(on){
-  if (!audio()) return;
-  if (on && !klax){
-        var o = AC.createOscillator(); o.type="square"; var f = AC.createBiquadFilter(); f.type="bandpass"; f.frequency.value=700; f.Q.value=0.8;
-    var g = AC.createGain(); g.gain.value=0.11; o.connect(f); f.connect(g); g.connect(master); o.start();
-    var t0 = AC.currentTime; for (var i=0;i<400;i++){ o.frequency.setValueAtTime(i%2?380:520, t0+i*0.42); g.gain.setValueAtTime(0.11, t0+i*0.42); g.gain.setValueAtTime(0.02, t0+i*0.42+0.36); }
-    klax = { o:o, g:g, synth:true };
-  } else if (!on && klax){ try { klax.o.stop(); } catch(e){} klax=null; }
-}
-function beep(freq, dur, vol, type){
-  if (!audio()) return; var t=AC.currentTime; var o=AC.createOscillator(); o.type=type||"square"; o.frequency.value=freq;
-  var g=AC.createGain(); g.gain.setValueAtTime(vol||0.08,t); g.gain.exponentialRampToValueAtTime(0.0005,t+dur); o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.02);
-}
-function burst(dur, freq, vol, q){
-  if (!audio()) return; var t=AC.currentTime; var s=AC.createBufferSource(); s.buffer=noise();
-  var f=AC.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq||600; f.Q.value=q||0.7;
-  var g=AC.createGain(); g.gain.setValueAtTime(vol||0.3,t); g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
-  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t+dur+0.05);
-}
-function motorSfx(){ if (!audio()) return; var t=AC.currentTime, o=AC.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(70,t); o.frequency.linearRampToValueAtTime(95,t+1.5); var f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=500; var g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.07,t+0.15); g.gain.setValueAtTime(0.07,t+1.4); g.gain.linearRampToValueAtTime(0.0001,t+1.65); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+1.7); setTimeout(function(){ burst(0.1,220,0.3,0.8); }, 1600); }
-function boom(big){
-  if (!audio()) return; var t=AC.currentTime; var s=AC.createBufferSource(); s.buffer=noise();
-  var f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.setValueAtTime(big?900:1400,t); f.frequency.exponentialRampToValueAtTime(big?40:120,t+(big?5:1.2));
-  var g=AC.createGain(); g.gain.setValueAtTime(big?1.2:0.5,t); g.gain.exponentialRampToValueAtTime(0.001,t+(big?6:1.4));
-  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+(big?6.2:1.5));
-}
-var gunT = 0;
-function gunSfx(cannon){ // real .50-cal from "The Rear Gunner" (1943) under the synth crack
-  if (!cannon && AC && SFX["gun-50cal"]){ if (AC.currentTime - gunT > 0.5){ gunT = AC.currentTime; sfxPlay("gun-50cal", { vol:0.55, off:Math.random()*0.4, dur:0.55, rate:0.95+Math.random()*0.1 }); } burst(0.05, 900, 0.08, 1.2); return; }
-  burst(cannon?0.12:0.07, cannon?300:900, cannon?0.32:0.18, 1.2); }
-function popSfx(){ burst(0.18, 1800, 0.22, 2); beep(240,0.12,0.05,"triangle"); }
-function missileWarn(){ if (warnT) return; warnT = setInterval(function(){ if (!G.paused) beep(1250,0.07,0.06); }, 140); }
-function missileWarnOff(){ if (warnT){ clearInterval(warnT); warnT=null; } }
-function cartStart(){ if (!audio()) return; sfxPlay("engine-start", { vol:0.95 }); sfxPlay("engine-start-2", { vol:0.55, at:1.6 }); burst(2.5,2400,0.12,0.4); var t=AC.currentTime; var o=AC.createOscillator(); o.type="sawtooth"; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(1400,t+3);
-  var g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.06,t+1); g.gain.exponentialRampToValueAtTime(0.0005,t+3.5); var f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=2000; o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+3.6); }
-function setMute(m){ S.mute=m?1:0; save(); if (master) master.gain.value = m?0:0.8; $("btnSound").textContent = m?"🔇":"🔊"; if (m && window.speechSynthesis) speechSynthesis.cancel(); }
+function audio(){ AC = SND.audio(); master = SND.ui; return AC; }
+function setMute(m){ S.mute=m?1:0; save(); SND.mute(m); $("btnSound").textContent = m?"🔇":"🔊"; if (m && window.speechSynthesis) speechSynthesis.cancel(); }
 
 /* crew voices */
 var lastSay = {};
@@ -1080,7 +956,8 @@ function makeBeacon(color, h){
 }
 
 /* ================= world, weather, smoke and picture engine: see bomber-world.js ================= */
-var W = BomberWorld({ renderer:renderer, gfx:S.gfx, touch:TOUCH, glowTex:glowTex, thunder:function(d){ setTimeout(function(){ if (!G.paused && G.phase!=="menu") rumble(5, clamp(1500/d,0.12,0.5)); }, Math.min(9000, d*1.4)); } });
+var W = BomberWorld({ renderer:renderer, gfx:S.gfx, touch:TOUCH, glowTex:glowTex, thunder:SND.thunder });
+SND.bind(W);
 var GND = BomberGround({ W:W, gfx:S.gfx, british:true, G:function(){ return G; }, sa2:function(){ return makeSA2(); } });
 var wTex = W.wTex, geoJoin = W.geoJoin, kit = W.kit, TOD = W.TOD, H = W.H, meshH = W.meshH, puff = W.puff, partsStep = W.partsStep, partsReset = W.partsReset, explode = W.explode, clouds = W.clouds, cloudsFollow = W.cloudsFollow, terrainUpdate = W.terrainUpdate;
 var sky = null, sunLight = null, hemi = null, hemiI = 0.6;
@@ -1512,7 +1389,7 @@ function controller(txt, shown){
   if (!S.mute && S.voice) tts("Attention, attention. This is the Bomber Controller. " + txt, 0.95, 0.8);
 }
 function beginScramble(){
-  showScreen(null); G.briefTok = (G.briefTok||0)+1; if (sfxVoice){ try { sfxVoice.s.stop(); } catch(e){} sfxVoice = null; }
+  showScreen(null); G.briefTok = (G.briefTok||0)+1; SND.hush();
   freshScene(); G.phase = "scramble"; G.t = 0; G.station = 0; camInit = false;
   var tod = G.mis.tod, A = ACFT[acType()]; setupSky(scene, tod); buildAirfield(scene, tod);
   pads = [];
@@ -1598,7 +1475,7 @@ function startEngines(){
   if (G.started) return; G.started = true; G.startT = 0; setAct(null);
   var A = ACFT[acType()], react = G.t - (G.rs2||G.t);
   cartStart(); engineStart(); engineSet(0.35, false);
-  if (SFX["vf-valiant-engines"]) sfxPlay("vf-valiant-engines", { vol:0.5, at:1.2 });
+  if (acType()==="valiant") sfxPlay("vf-valiant-engines", { vol:0.45, at:1.2 });
   radio("<b>Captain:</b> Rapid start. All four turning!", null, "Rapid start. All four turning.");
   G.sc.scramble = Math.max(0, Math.round(450 - G.stats.scrambleT*8 - react*20));
   setTimeout(function(){ if (G.phase!=="scramble") return;
@@ -2503,7 +2380,7 @@ function tryRelease(auto){
   G.doorK = 1; setDoors(bomber, 1);
   weapon = { g:g, pc:pc, mc:mc, pos:start, vel:P.vel.clone(), t:0, landed:false, dir:new THREE.Vector3(), ys:ys };
   g.position.copy(weapon.pos); g.quaternion.copy(bomber.quaternion); scene.add(g);
-  burst(0.12, 180, 0.5, 0.8); beep(1000, 0.5, 0.05, "sine");
+  releaseSfx(); beep(1000, 0.5, 0.05, "sine");
   banner("WEAPON AWAY!", "Anti-flash screens (T), then full power", 2600);
   var ba = crewCall("crew-bombs-away");
   radio("<b>Nav radar:</b> "+(auto?"Bomb gone!":"Weapon away!")+" "+wName()+" released. Doors closing. Screens, Captain!", "g", ba ? null : "Bomb gone! Screens, Captain!");
@@ -2625,12 +2502,6 @@ function bayRender(){
 }
 
 /* --- the detonation --- */
-function rumble(len, vol){
-  if (!audio()) return; var t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
-  var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(420,t); f.frequency.exponentialRampToValueAtTime(55,t+len);
-  var g = AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.08); g.gain.setValueAtTime(vol,t+len*0.25); g.gain.exponentialRampToValueAtTime(0.001,t+len);
-  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+len+0.1);
-}
 var nukeTex = canvasTex(128,128,function(x,w,h){ // a lumpy "cauliflower" puff, lit from above
   var sd = 7; function r(){ sd = (sd*16807)%2147483647; return sd/2147483647; }
   for (var i=0;i<26;i++){ var a = r()*TAU, d = Math.sqrt(r())*34, cx = 64+Math.cos(a)*d, cy = 64+Math.sin(a)*d*0.9, rad = 16+r()*16, sh = 205 + Math.round(50*(1-cy/128));
@@ -2844,7 +2715,7 @@ function liveScore(){
 }
 function endMission(win, why){
   if (G.phase==="result") return;
-  var prev = G.phase; G.phase = "result"; missileWarnOff(); klaxon(false); engineSet(0.2, true); setAct(null);
+  var prev = G.phase; G.phase = "result"; G.won = !!win; missileWarnOff(); klaxon(false); engineSet(0.2, true); setAct(null);
   setTimeout(engineStop, 1200);
   var st = G.stats, s = G.sc, rows = [], tot = 0;
   function row(n, v){ if (v){ rows.push('<span>'+n+'</span><b>'+fmt(v)+'</b>'); tot += v; } }
@@ -2937,7 +2808,7 @@ function seg(id, key, conv){
   var el = $(id); el.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", String(S[key])===b.dataset.v);
     b.onclick = function(){ S[key] = conv ? conv(b.dataset.v) : b.dataset.v; save(); drawSettings(); }; });
 }
-function drawSettings(){ seg("segMode","mode"); seg("segInv","inv",Number); seg("segVoice","voice",Number); seg("segGfx","gfx",function(v){ setTimeout(function(){ location.reload(); }, 300); return Number(v); }); }
+function drawSettings(){ seg("segMode","mode"); seg("segInv","inv",Number); seg("segVoice","voice",Number); seg("segMusic","music",Number); seg("segGfx","gfx",function(v){ setTimeout(function(){ location.reload(); }, 300); return Number(v); }); }
 
 $("btnPlay").onclick = function(){ audio(); startMission(nextMission()); };
 $("btnMissions").onclick = function(){ showScreen("scrMissions"); };
@@ -2966,7 +2837,7 @@ function togglePause(){
   if (G.phase==="menu" || G.phase==="result") return;
   G.paused = !G.paused;
   showScreen(G.paused ? "scrPause" : null);
-  if (G.paused){ missileWarnOff(); if (AC) AC.suspend(); if (window.speechSynthesis) speechSynthesis.cancel(); } else if (AC) AC.resume();
+  if (G.paused){ missileWarnOff(); if (window.speechSynthesis) speechSynthesis.cancel(); } SND.wake();
 }
 function cleanup(){ hfStop(); missileWarnOff(); klaxon(false); engineStop(); show("codeBox", false); setAct(null); show("hud", false); $("fade").classList.remove("on"); }
 document.addEventListener("visibilitychange", function(){ if (document.hidden && !G.paused && G.phase!=="menu" && G.phase!=="result") togglePause(); });
@@ -3024,6 +2895,7 @@ function frame(now){
     if (sky) sky.position.copy(camera.position);
   }
   if (!G.paused){ PLAY.lens(dt, camera); airStep(dt); W.step(dt, camera); }
+  if (!G.paused) SND.step(dt);
   if (!G.noRender){ W.render(scene, camera); bayRender(); }
 }
 // work the control surfaces, lights, heat, smoke and contrails of every aeroplane in the scene
@@ -3043,7 +2915,7 @@ toMenu();
 requestAnimationFrame(frame);
 try { if (window.Leaderboard && Leaderboard.mount) Leaderboard.mount({ el:"lb", game:GAME, dir:"desc", unit:"pts", title:"V-Force 1962 · total score" }); } catch(e){}
 // debug hooks for testing
-window.AF = { PLAY:PLAY, air:air, view:function(t,v,paint,opt){ opt = opt||{}; G.phase="view"; showScreen(null); freshScene(); setupSky(scene, opt.tod||"day"); var gr=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), lam(0x6b7a52)); gr.rotation.x=-Math.PI/2; scene.add(gr);
+window.AF = { PLAY:PLAY, air:air, snd:SND, W:W, view:function(t,v,paint,opt){ opt = opt||{}; G.phase="view"; showScreen(null); freshScene(); setupSky(scene, opt.tod||"day"); var gr=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), lam(0x6b7a52)); gr.rotation.x=-Math.PI/2; scene.add(gr);
   var ac = ACFT[t], o = ac ? makeBomber(paint||0,t,opt) : { mig:makeFighter, atoll:makeAtoll, sa2:makeSA2, b28:makeB28, ys:makeYellowSun, drogue:makeDrogue, chute:function(){ return air().crewChute(true); }, ychute:function(){ var c = makeChute(9, 20, 3.2); c.visible = true; c.add(makeYellowSun()); return c; } }[t](), y = ac && opt.y==null ? ac.gearH : (opt.y==null ? 3 : opt.y); o.position.y = y; scene.add(o); if (ac) bomber = o; W.adopt(scene); W.focus(o.position, opt.r||30);
   camera.fov=opt.fov||40; camera.updateProjectionMatrix(); camera.position.set(v[0],v[1]+y,v[2]); camera.lookAt(0,y+(v[4]||0),v[3]||0); AF.obj = o; return t; }, showCode:showCode, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, ref:function(){ return { light:G.light, push:+(G.push||0).toFixed(2), c:G.inContact, fuel:Math.round(P.fuel), done:G.refDone, rel:V3.copy(P.pos).sub(G.tk).sub(CONTACT).toArray().map(function(v){return +v.toFixed(1);}), t:+G.t.toFixed(1), cam:camera.position.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}), dp:G.dPos.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}) }; }, ts:function(n){ G.ts=n; }, camAt:function(x,y,z,lx,ly,lz){ G.paused=true; camera.position.set(x,y,z); camera.lookAt(lx,ly,lz); }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
 AF.doors = function(k){ if (bomber){ bomber.userData.doorK = -1; setDoors(bomber, k); } return 0; };

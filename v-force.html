@@ -1966,7 +1966,7 @@ function beginScramble(){
   others = [];
   for (var i=0;i<12;i++){ var c = makeCrewman(0x4a5a78); c.position.set(-171+rnd(-3,3), 0, 163+rnd(-6,6)); scene.add(c);
     var b2 = pads[i%4]; var h2 = b2.userData.hatch.clone().add(V1.set(rnd(-0.6,0.6),0,rnd(-0.5,0.5))).applyQuaternion(b2.quaternion).add(b2.position); h2.y = 0;
-    others.push({ c:c, to:h2, spd:rnd(6.0,7.4), delay:rnd(0,1.4), done:false, pad:i%4 }); }
+    others.push({ c:c, to:h2, spd:rnd(6.0,7.4)*(i%4?1:1.12), delay:rnd(0,1.4), done:false, pad:i%4 }); }
   G.aboard = false; G.started = false; G.rs = 5; G.camYaw = Math.atan2(hatch.x-crew.position.x, hatch.z-crew.position.z);
   W.adopt(scene); W.focus(crew.position, 110); hudFor("scramble"); objective("Readiness 05! Run to your " + A.short + ". Follow the yellow ring");
   setButtons([]); setAct(null);
@@ -2024,7 +2024,7 @@ function climbAboard(){
   var A = ACFT[acType()];
   objective("Strapped in. Wait for the Bomber Controller");
   radio("<b>Captain:</b> Crew aboard, door shut, strapped in. Straps were laid out and helmets plugged in, ready. " + A.short + " at readiness zero five.", null, "Crew aboard. Strapped in.");
-  MIS.aboard(!others.some(function(o){ return o.done && o.pad; }));
+  MIS.aboard(!others.some(function(o){ return o.done && !o.pad; }));
   MIS.checks(function(){ if (G.phase!=="scramble" || G.rs!==5) return;
     readiness("RS 02", "dc2"); G.rs = 2; G.rs2 = G.t; beep(660,0.25,0.06,"sine");
     controller("Readiness zero two. Readiness zero two.", "Readiness zero two! Start engines.");
@@ -2166,13 +2166,15 @@ function updateRefuel(dt){
   if (G.refDone){ P.thr = 0.55; fly(dt, 0, 0); P.speed += (G.tkSpd-10-P.speed)*dt*0.5; P.pos.x += (0 - P.pos.x)*dt*0.1; }
   else {
     if (!real() && near){
-      var wantZ = G.inContact ? -3.5 : rel.z; // arcade: once in, the autothrottle pushes the hose in about 4 m
-      var want = G.tkSpd + clamp((G.inContact ? rel.z - wantZ : rel.z)*0.45, -14, 14);
+      if (G.inContact || rel.z > 7) G.back = false; else if (rel.z < -1.6) G.back = true; // overshot the basket: drop back for another go
+      var wantZ = G.inContact ? -3.5 : G.back ? 10 : 0; // arcade: once in, the autothrottle pushes the hose in about 4 m
+      var want = G.tkSpd + clamp((rel.z - wantZ)*0.45, -14, 14);
       P.thr = clamp((want-62)/((168*(1+0.08*S.up.engine))-62), 0, 1);
       P.speed += (want-P.speed)*Math.min(1, dt*(G.inContact?4:1.5));
       if (Math.abs(rel.x) < 10 && Math.abs(rel.y) < 8){ P.pos.x -= rel.x*0.3*dt; P.pos.y -= rel.y*0.2*dt; }
     } else if (!real()){ P.thr = clamp(P.thr + thrInput()*dt*0.4, 0, 1); var w2 = G.tkSpd + clamp(rel.z*0.12, -10, 45); P.speed += (w2-P.speed)*dt*0.8; }
-    else P.thr = clamp(P.thr + thrInput()*dt*0.25, 0, 1);
+    else { var ti = thrInput(); P.thr = clamp(P.thr + ti*dt*0.25, 0, 1);
+      if (!ti && near && Math.abs(rel.z) < 30){ P.thr += ((G.tkSpd-62)/(158*(P.engK||1)*(1+0.08*S.up.engine)-62) - P.thr)*Math.min(1, dt*0.9); P.speed += (G.tkSpd-P.speed)*dt*0.5; } } // hands off the throttle: the co-pilot trims her to the tanker's speed
     fly(dt, st.x*0.6, climb*0.5);
     if (real()){ P.pos.y += Math.sin(G.t*1.7)*0.5*dt + rnd(-0.6,0.6)*dt; P.pos.x += Math.sin(G.t*0.9)*0.4*dt; }
   }
@@ -2184,7 +2186,7 @@ function updateRefuel(dt){
   }
   syncBomber(); probeTip(tip);
   // the basket: free in the airflow, or riding on your probe
-  var R0 = real() ? 0.75 : 1.5, dv = V1.copy(tip).sub(rest);
+  var R0 = real() ? 0.95 : 1.5, dv = V1.copy(tip).sub(rest);
   if (!G.inContact && !G.refDone){
     G.dPos.lerp(rest, Math.min(1, dt*4));
     var radial = Math.hypot(dv.x, dv.y);
@@ -2493,7 +2495,8 @@ function beginPenetrate(){
   var m = G.mis; setupSky(scene, m.tod, m.wx);
   bomber = makeBomber(S.paint); scene.add(bomber); bomber.userData.gear.visible = false;
   var hp = P ? P.hp : null;
-  newPlane(G.route[0].x + rnd(-200,200), 160, 4200, 0, 140); P.thr = 0.8; if (hp) P.hp = hp;
+  var in0 = G.route[0], in1 = G.route[1], ink = (in1.x-in0.x)/(in1.z-in0.z); // start in line with the first leg, so the valley opens straight ahead
+  newPlane(in0.x + ink*4200 + rnd(-200,200), 160, 4200, Math.atan2(-(in1.x-in0.x), -(in1.z-in0.z)), 140); P.thr = 0.8; if (hp) P.hp = hp;
   W.buildTerrain(scene, m, G.route); terrainUpdate(P.pos, true);
   cloudG = clouds(scene, S.gfx?30:12, m.wx==="clear"?1500:900, 2000, 7500);
   sites = []; missiles = []; fighters = []; bullets = []; decoys = []; chutes = []; quail = null; weapon = null;

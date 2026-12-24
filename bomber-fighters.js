@@ -69,12 +69,12 @@ function step(dt) {
       if (f.mode === "perch" && f.cd <= 0 && f.mt > 1 && busy(L) < maxRun && !(G.flash && G.flash.t < 14)) { mode(f, "run"); f.kind = f.ms > 0 ? "heat" : "gun"; f.bursts = 0; f.hits = 0; f.near = false; call(who() + f.name + " is rolling in, " + clock(p, f.pos) + " high!", "r", "Bandit rolling in!", 4); }
       if (f.mode === "perch" && db > 1500) mode(f, "vec");
     } else if (f.mode === "run") {
-      T.copy(p.pos).addScaledVector(p.vel, clamp(d / 700, 0, 1.2)); T.y += d > 900 ? 40 : 6; WANT.copy(T).sub(f.pos).normalize(); f.spd += (p.speed + (real ? 95 : 72) - f.spd) * Math.min(1, dt * 1.4); turn = p.breakT > 0 ? 0.34 : real ? 0.8 : 0.66;
+      T.copy(p.pos).addScaledVector(p.vel, clamp(d / 700, 0, 1.2)); T.y += d > 900 ? 40 : 6; WANT.copy(T).sub(f.pos).normalize(); f.spd += (p.speed + (real ? 95 : 72) + clamp((d - 800) * 0.09, 0, 75) - f.spd) * Math.min(1, dt * 1.4); turn = p.breakT > 0 ? 0.34 : real ? 0.8 : 0.66;
       var on = f.dir.dot(D.copy(REL).normalize());
       if (f.kind === "heat" && d < (real ? 1900 : 1650) && d > 620 && on > 0.965 && f.mt > 1) { Y.launch(f.pos.clone().addScaledVector(f.dir, 10), "heat", "plane"); f.ms--; f.passes++; mode(f, "ext"); f.cd = real ? rnd(4, 7) : rnd(7, 11); if (f.passes >= (real ? 6 : 5)) f.state = "leave"; }
       if (f.kind === "gun" && d < 760 && d > 90 && on > 0.955 && f.gun <= 0 && f.bursts < (real ? 5 : 4)) fire(f, d, dodge, agl, 1);
       if (d < 230 && !f.near) { f.near = true; p.shake = Math.max(p.shake, 0.35); }
-      if (ahead > 25 || (d < 120 && f.mt > 1) || f.mt > 17 || (p.breakT > 0 && d < 1000 && on < 0.9)) { var over = ahead > -260; mode(f, "over"); if (over) call(who() + "He's overshot! " + (dodge > 0.4 ? "He couldn't turn with us!" : "He's out in front."), "g", "He's overshot!", 4); endPass(f, f.hits > 0); f.ms = Math.max(f.ms, (f.passes % 2) ? 0 : 1); }
+      if (ahead > 25 || (d < 120 && f.mt > 1) || f.mt > 26 || (p.breakT > 0 && d < 1000 && on < 0.9)) { var over = ahead > -260; mode(f, "over"); if (over) call(who() + "He's overshot! " + (dodge > 0.4 ? "He couldn't turn with us!" : "He's out in front."), "g", "He's overshot!", 4); endPass(f, f.hits > 0); f.ms = Math.max(f.ms, (f.passes % 2) ? 0 : 1); }
     } else if (f.mode === "over") {                       // shoots past, pulls up hard and away
       WANT.copy(F).addScaledVector(R, f.side * -0.75).normalize(); WANT.y = 0.42; WANT.normalize(); f.spd += (p.speed + 120 - f.spd) * dt; turn = 1.15; if (f.mt > 3.2) mode(f, "ext");
     } else {                                              // extend: a wide turn out to the side and back round

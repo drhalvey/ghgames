@@ -1068,7 +1068,7 @@ function init() {
   if (!AF || !window.THREE) return setTimeout(init, 200);
   S = AF.S; sv();
   css(); drawBase(); dom();
-  window.AFWarRoom = { open: openRoom, close: closeRoom, pick: pick, get W() { return W; }, PLANS: PLANS, board: board, base: base, step: function (s) { for (; s > 0; s -= 0.05) advance(0.05); }, start: function (i) { cur = i; startPlan(); } };
+  window.AFWarRoom = { open: openRoom, close: closeRoom, pick: pick, get W() { return W; }, PLANS: PLANS, board: board, base: base, spot: function (id) { var q = proj(PL[id].lon, PL[id].lat); return [q[0] / BS, q[1] / BS]; }, step: function (s) { for (; s > 0; s -= 0.05) advance(0.05); }, start: function (i) { cur = i; startPlan(); } };
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

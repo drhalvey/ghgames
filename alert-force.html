@@ -257,7 +257,7 @@ button{font-family:var(--body);cursor:pointer;-webkit-tap-highlight-color:transp
 #lpKeys .ks.t{border-color:#46d36f}#lpKeys .ks.t i{transform:rotate(90deg)}
 #lpKeys .ks small{font-size:8.5px;color:#a9a58f;text-align:center}
 #mapBox{position:fixed;inset:0;z-index:9;background:#020805;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:10px}
-#warMap{width:min(860px,96vw);max-height:56vh;aspect-ratio:16/9;border:3px solid #1d5a33;border-radius:10px}
+#warMap{width:min(860px,96vw,99.5vh);aspect-ratio:16/9;border:3px solid #3c4a55;border-radius:10px}
 #mapTxt{max-width:760px;color:#d9ffe0;font-weight:800;font-size:15px;line-height:1.45;text-align:center;min-height:60px}
 #mapTxt b{color:#ffcb3d}
 @media (max-width:560px){#game.tv~#hud #sFact,#game.fly~#hud #sFact{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 200px);left:12px;right:auto;width:calc(100vw - 24px)}#chk{font-size:11px;width:44vw}#sFact{font-size:11px;width:52vw}#lp{width:56vw}.lamps{grid-template-columns:1fr}.lamps div{font-size:8.5px;padding:2px 3px}#mapTxt{font-size:13px}}
@@ -3923,29 +3923,25 @@ function blast(x, z){
 function showMap(){
   var c = $("warMap"), x = c.getContext("2d"), W = c.width, H2 = c.height; show("mapBox", true);
   $("mapTxt").innerHTML = "";
-  var west = [[0.08,0.3],[0.2,0.18],[0.34,0.2],[0.4,0.32],[0.36,0.5],[0.3,0.62],[0.26,0.8],[0.2,0.66],[0.12,0.52]];
-  var east = [[0.55,0.2],[0.7,0.12],[0.88,0.16],[0.95,0.3],[0.9,0.48],[0.78,0.58],[0.66,0.62],[0.58,0.5],[0.52,0.34]];
-  var flA = [[0.22,0.36],[0.3,0.48],[0.17,0.46],[0.28,0.3]], flB = [[0.66,0.3],[0.78,0.4],[0.86,0.28],[0.7,0.48]];
-  var t0 = performance.now();
-  function blob(pts, fill){ x.beginPath(); pts.forEach(function(p, i){ var X = p[0]*W, Y = p[1]*H2; if (!i) x.moveTo(X,Y); else x.lineTo(X,Y); }); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = "#5dff95"; x.lineWidth = 2; x.stroke(); }
+  // the War Room's own plotting board, with missiles crossing the pole in both directions
+  var WR = window.AFWarRoom, t0 = performance.now(), Z = H2, X0 = (W-Z)/2, Y0 = (H2-Z)/2, F = [];
+  [["malmstrom","tyuratam"],["olenya","loring"],["warren","plesetsk"],["tyuratam","fairchild"],["lowry","ukrainka"],["plesetsk","barksdale"],["holyloch","severo"],["ukrainka","castle"],["fairchild","engels"],["engels","vforce"]].forEach(function(q, k){
+    var a = WR.spot(q[0]), b = WR.spot(q[1]), ax = X0+a[0]*Z, ay = Y0+a[1]*Z, bx = X0+b[0]*Z, by = Y0+b[1]*Z, us = k%2===0;
+    F.push({ ax:ax, ay:ay, bx:bx, by:by, mx:(ax+bx)/2 + (by-ay)*(us?-0.2:0.2), my:(ay+by)/2 + (bx-ax)*(us?0.2:-0.2), st:0.7 + k*0.42, us:us }); });
+  function at(f, v, o){ var w = 1-v; o[0] = w*w*f.ax + 2*w*v*f.mx + v*v*f.bx; o[1] = w*w*f.ay + 2*w*v*f.my + v*v*f.by; return o; }
+  function col(txt, sub, cx, c){ x.fillStyle = c; x.font = "bold 21px Courier New"; x.fillText(txt, cx, H2*0.5); x.font = "bold 13px Courier New"; x.globalAlpha = 0.7; x.fillText(sub, cx, H2*0.5+24); x.globalAlpha = 1; }
+  var pt = [0,0];
   (function draw(){
     if ($("mapBox").classList.contains("hide")) return;
-    var t = (performance.now() - t0)/1000;
-    x.fillStyle = "#04100a"; x.fillRect(0,0,W,H2);
-    x.strokeStyle = "rgba(93,255,149,.12)"; x.lineWidth = 1; for (var i=0;i<W;i+=40){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,H2); x.stroke(); } for (var j=0;j<H2;j+=40){ x.beginPath(); x.moveTo(0,j); x.lineTo(W,j); x.stroke(); }
-    blob(west, "rgba(40,120,70,.35)"); blob(east, "rgba(40,120,70,.35)");
-    x.fillStyle = "#9dffbe"; x.font = "bold 22px Courier New"; x.textAlign = "center"; x.fillText("OUR SIDE", W*0.24, H2*0.9); x.fillText("THEIR SIDE", W*0.76, H2*0.9);
-    for (var k=0;k<4;k++){
-      [[flA[k], flB[(k+1)%4], "#7dd8ff"], [flB[k], flA[(k+2)%4], "#ff7b6b"]].forEach(function(pr, q){
-        var st = 0.6 + k*0.9 + q*0.45, u = clamp((t - st)/3.2, 0, 1); if (u <= 0) return;
-        var a = pr[0], b = pr[1], mx = (a[0]+b[0])/2*W, my = Math.min(a[1],b[1])*H2 - H2*0.32;
-        x.strokeStyle = pr[2]; x.lineWidth = 2.5; x.beginPath(); x.moveTo(a[0]*W, a[1]*H2);
-        for (var s2=1; s2<=24; s2++){ var v = s2/24*u, X = (1-v)*(1-v)*a[0]*W + 2*(1-v)*v*mx + v*v*b[0]*W, Y = (1-v)*(1-v)*a[1]*H2 + 2*(1-v)*v*my + v*v*b[1]*H2; x.lineTo(X,Y); }
-        x.stroke();
-        if (u >= 1){ var ft = t - st - 3.2, r = 6 + Math.min(18, ft*20); x.fillStyle = "rgba(255,240,200," + Math.max(0.35, 1 - ft*0.3) + ")"; x.beginPath(); x.arc(b[0]*W, b[1]*H2, r, 0, TAU); x.fill(); }
-      });
-    }
-    x.fillStyle = "rgba(0,0,0,.18)"; for (var y=0;y<H2;y+=3) x.fillRect(0,y,W,1);
+    var t = (performance.now() - t0)/1000, k, f, u, pass, s2;
+    x.fillStyle = "#04080d"; x.fillRect(0,0,W,H2); x.drawImage(WR.base, X0, Y0, Z, Z);
+    x.textAlign = "center"; col("OUR SIDE", "launched", W*0.1, "#7dc4ff"); col("THEIR SIDE", "launched", W*0.9, "#ff8a78");
+    x.lineCap = "round";
+    for (k=0;k<F.length;k++){ f = F[k]; u = clamp((t - f.st)/3.4, 0, 1); if (u <= 0) continue;
+      var c2 = f.us ? "rgba(105,190,255," : "rgba(255,120,100,", dim = u >= 1 ? 0.4 : 1;
+      for (pass=0; pass<2; pass++){ x.strokeStyle = c2 + (pass ? 0.9 : 0.16)*dim + ")"; x.lineWidth = pass ? 2 : 8; x.beginPath(); x.moveTo(f.ax, f.ay); for (s2=1; s2<=24; s2++){ at(f, s2/24*u, pt); x.lineTo(pt[0], pt[1]); } x.stroke(); }
+      if (u < 1){ at(f, u, pt); x.fillStyle = c2 + ".35)"; x.beginPath(); x.arc(pt[0], pt[1], 8, 0, TAU); x.fill(); x.fillStyle = "#fff"; x.beginPath(); x.arc(pt[0], pt[1], 2.6, 0, TAU); x.fill(); }
+      else { var ft = t - f.st - 3.4, r = 6 + 26*(1-Math.exp(-ft*1.8)), g = x.createRadialGradient(f.bx, f.by, 0, f.bx, f.by, r); g.addColorStop(0, "rgba(255,240,205," + Math.max(0.3, 1 - ft*0.35) + ")"); g.addColorStop(1, "rgba(255,170,90,0)"); x.fillStyle = g; x.beginPath(); x.arc(f.bx, f.by, r, 0, TAU); x.fill(); if (ft < 1.6){ x.strokeStyle = "rgba(255,215,150," + (1-ft/1.6)*0.8 + ")"; x.lineWidth = 2; x.beginPath(); x.arc(f.bx, f.by, 6+ft*22, 0, TAU); x.stroke(); } } }
     requestAnimationFrame(draw);
   })();
   setTimeout(function(){ if (SL) $("mapTxt").innerHTML = "<b>This is what everyone feared in 1962.</b> Missiles would have flown both ways, and both sides would have been terribly hurt. No one could win a war like this.<br><br>Because both sides knew it, neither dared to start one. That idea is called <b>deterrence</b>. In the real October 1962 the leaders talked instead, the crisis ended peacefully on 28 October, and <b>no missile was ever launched</b>."; }, 7000);
@@ -4121,7 +4117,7 @@ toMenu();
 requestAnimationFrame(frame);
 try { if (window.Leaderboard && Leaderboard.mount) Leaderboard.mount({ el:"lb", game:GAME, dir:"desc", unit:"pts", title:"Alert Force 1962 · total score" }); } catch(e){}
 // debug hooks for testing
-window.AF = { PLAY:PLAY, SX:SX, setTop:function(i){ setTop(i); siloLiftY(topo.cur,0.6); topo.cur.open=1; SX.doors(topo.cur); SL.lp.stage="rtc"; }, setD:function(n){ setDefcon(n); }, get topo(){ return topo; }, get SL(){ return SL; }, showCode:showCode, siloBegin:siloBegin, siloBrief:siloBrief, siloCode:siloCode, startLaunch:startLaunch, liftOff:liftOff, beginWar:beginWar, siloWin:siloWin, taskDone:taskDone, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
+window.AF = { PLAY:PLAY, SX:SX, get STN(){ return STN; }, get keys(){ return keys; }, setTop:function(i){ setTop(i); siloLiftY(topo.cur,0.6); topo.cur.open=1; SX.doors(topo.cur); SL.lp.stage="rtc"; }, setD:function(n){ setDefcon(n); }, get topo(){ return topo; }, get SL(){ return SL; }, showCode:showCode, siloBegin:siloBegin, siloBrief:siloBrief, siloCode:siloCode, startLaunch:startLaunch, liftOff:liftOff, beginWar:beginWar, siloWin:siloWin, taskDone:taskDone, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
 })();
 </script>
 </body>

@@ -502,6 +502,7 @@ body.ckOn #gauges{display:none!important}
 <script src="bomber-world.js"></script>
 <script src="bomber-play.js"></script>
 <script src="bomber-nature.js"></script>
+<script src="bomber-aircraft.js"></script>
 <script src="gear.js"></script>
 <script src="leaderboard.js"></script>
 <script>
@@ -1019,184 +1020,13 @@ function vfPaint(geo, P, radomeZ){
   }
   if (!geo.attributes.color) geo.setAttribute("color", new THREE.BufferAttribute(col,3)); else geo.attributes.color.needsUpdate = true;
 }
-// B28 thermonuclear weapon (the "laydown" version with a parachute pack in the tail). Nose points to -Z.
-var B28M = null;
-function makeB28(){
-  if (!B28M) B28M = { body:new THREE.MeshStandardMaterial({ color:0xe4e6e8, roughness:0.45, metalness:0.15, emissive:new THREE.Color(0x1c1e20) }), nose:new THREE.MeshStandardMaterial({ color:0x6b4a35, roughness:0.6 }), band:new THREE.MeshStandardMaterial({ color:0xc8a21c, roughness:0.6 }), fin:new THREE.MeshStandardMaterial({ color:0xb9bdc0, roughness:0.4, metalness:0.5, side:THREE.DoubleSide }) };
-  var g = new THREE.Group();
-  g.add(b52Lathe([[-1.52,0.2],[-1.25,0.255],[-1.0,0.26],[1.05,0.26],[1.55,0.2],[1.83,0.185],[1.83,0.0]], 14, B28M.body));
-  g.add(b52Lathe([[-1.83,0.0],[-1.8,0.1],[-1.7,0.165],[-1.52,0.2]], 14, B28M.nose));
-  var band = b52Lathe([[-0.95,0.264],[-0.83,0.264]], 14, B28M.band); g.add(band);
-  for (var i=0;i<4;i++){ var f = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.34,0.62), B28M.fin); var a = Math.PI/4 + i*Math.PI/2; f.position.set(Math.cos(a)*0.33, Math.sin(a)*0.33, 1.42); f.rotation.z = a - Math.PI/2; g.add(f); }
-  return g;
-}
-// Yellow Sun Mk 2: the RAF's big British H-bomb of 1962, a blunt white cylinder about 6.4 m long
-// and 1.2 m wide with a flat rounded nose and small tail fins. Nose points to -Z.
-var YSM = null;
-function makeYellowSun(){
-  if (!YSM) YSM = { body:new THREE.MeshStandardMaterial({ color:0xf1f2f0, roughness:0.42, metalness:0.1, emissive:new THREE.Color(0x1e1f20) }), nose:new THREE.MeshStandardMaterial({ color:0xdadcd8, roughness:0.5 }), band:new THREE.MeshStandardMaterial({ color:0x9aa0a4, roughness:0.5, metalness:0.4 }), fin:new THREE.MeshStandardMaterial({ color:0xd7dad8, roughness:0.4, metalness:0.3, side:THREE.DoubleSide }) };
-  var g = new THREE.Group();
-  g.add(b52Lathe([[-2.95,0.585],[-2.7,0.6],[2.35,0.6],[2.75,0.52],[3.05,0.36],[3.2,0.22],[3.2,0.0]], 20, YSM.body));
-  g.add(b52Lathe([[-3.2,0.0],[-3.2,0.3],[-3.16,0.45],[-3.07,0.54],[-2.95,0.585]], 20, YSM.nose));
-  [-1.2, 1.6].forEach(function(z){ g.add(b52Lathe([[z,0.604],[z+0.06,0.604]], 20, YSM.band)); });
-  for (var i=0;i<4;i++){ var f = new THREE.Mesh(new THREE.BoxGeometry(0.04,0.3,0.9), YSM.fin); var a = Math.PI/4 + i*Math.PI/2; f.position.set(Math.cos(a)*0.55, Math.sin(a)*0.55, 2.75); f.rotation.z = a - Math.PI/2; g.add(f); }
-  return g;
-}
-function makeBomber(paintIdx, type, opt){
-  type = type || acType(); opt = opt || {};
-  var P = PAINTS[paintIdx||0], TX = vfTex(), env = b52Env(), A = ACFT[type];
-  var g = new THREE.Group(), geos = [], pale = P.pale ? 1 : 0;
-  function metal(o){ var m = new THREE.MeshStandardMaterial(o); m.metalness = P.metal||0; m.roughness = o.roughness||0.4; if (env){ m.envMap = env; m.envMapIntensity = (P.metal||0) < 0.3 ? 0.35 : 1; } if ((P.metal||0) < 0.3) m.color.multiplyScalar(0.72); return m; }   // white paint must not blow out in the sun
-  var bodyMat = metal({ vertexColors:true, map:TX.fus }), skinMat = metal({ vertexColors:true, map:TX.wing });
-  var nac = metal({ color:P.top, roughness:0.38 }), dmM = metal({ color:P.belly });
-  var dark = new THREE.MeshStandardMaterial({ color:0x1d2024, roughness:0.7, metalness:0.2 });
-  var intakeM = new THREE.MeshBasicMaterial({ color:0x07090b });
-  var hot = new THREE.MeshStandardMaterial({ color:0x3b3129, roughness:0.45, metalness:0.75, emissive:new THREE.Color(0x160a04) });
-  var steel = metal({ color:0xb8bec4, roughness:0.3 }); steel.metalness = 0.85;
-  var rub = new THREE.MeshStandardMaterial({ color:0x18191b, roughness:0.9 });
-  var glassM = new THREE.MeshStandardMaterial({ map:TX.glass, roughness:0.08, metalness:0.6 }); if (env){ glassM.envMap = env; glassM.envMapIntensity = 1.2; }
-  var canM = metal({ map:TX.canopy[type], color:P.top, roughness:0.15 });
-  var chinM = new THREE.MeshStandardMaterial({ map:TX.chin, roughness:0.1, metalness:0.5 }); if (env){ chinM.envMap = env; }
-  var nA = TOUCH ? 22 : 32, K = TOUCH ? 3 : 5;
-  function body(ST, radZ, hole){ var fg = vfLoft(ST, nA, K, 2, hole); vfPaint(fg, P, radZ); geos.push(fg); g.add(new THREE.Mesh(fg, bodyMat)); return fg; }
-  function surf(secs, vertical, mirror, mat){ var sg = b52Surface(secs, vertical, mirror); vfPaint(sg, P); geos.push(sg); var m = new THREE.Mesh(sg, mat||skinMat); g.add(m); return m; }
-  function wings(secs){ surf(secs, false, false); surf(secs, false, true); }
-  function ell(rx,ry,rz, x,y,z, mat, half){ var e = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, TAU, 0, half?Math.PI/2:Math.PI), mat); e.scale.set(rx,ry,rz); e.position.set(x,y,z); g.add(e); return e; }
-  // an engine intake: a dark slot in the wing root leading edge, with a lip
-  function intake(x, y, z, w, h, sweep, s){ var ig = new THREE.Group(); ig.position.set(x*s, y, z); ig.rotation.y = -sweep*s;
-    var hole = new THREE.Mesh(new THREE.CircleGeometry(1, 24), intakeM); hole.scale.set(w/2, h/2, 1); hole.rotation.y = Math.PI; hole.position.z = 0.02; ig.add(hole);
-    var lip = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 6, 28), nac); lip.scale.set(w/2, h/2, 1.4); ig.add(lip);
-    var duct = new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.6,24,1,true), intakeM); duct.rotation.x = Math.PI/2; duct.scale.set(w/2*0.98, 1, h/2*0.98); duct.position.z = 0.8; ig.add(duct);
-    g.add(ig); return ig; }
-  function jetpipe(x, y, z, r, len, s){ var j = cyl(r*1.05, r, len, 16, nac); j.position.set(x*s, y, z); g.add(j); var n = cyl(r*0.92, r*0.85, 0.25, 16, hot); n.position.set(x*s, y, z+len/2+0.05); g.add(n);
-    var inn = new THREE.Mesh(new THREE.CircleGeometry(r*0.85, 14), new THREE.MeshBasicMaterial({ color:0x120c08 })); inn.position.set(x*s, y, z+len/2+0.12); g.add(inn); exh.push(new THREE.Vector3(x*s, y, z+len/2+0.4)); }
-  function decal(mat, w, h, x, y, z, ry, rx){ var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x,y,z); if (ry) m.rotation.y = ry; if (rx) m.rotation.x = rx; g.add(m); return m; }
-  function serialMat(){ var k = A.serial+pale; if (!TX.serial[k]) TX.serial[k] = TX.serialF(A.serial, pale); return TX.serial[k]; }
-  var exh = [], gear = new THREE.Group(), u = { type:type, gearH:A.gearH };
-  // landing gear helpers: a bogie of wheels and a nose leg
-  function bogie(x, z, rows, cols, r, legH){ var leg = cyl(0.13,0.13,legH,8,steel); leg.geometry.rotateX(Math.PI/2); leg.position.set(x, -A.gearH+r+legH/2, z); gear.add(leg);
-    for (var i=0;i<rows;i++) for (var j=0;j<cols;j++){ var wx = x + (cols>1 ? (j-(cols-1)/2)*0.5 : 0), wz = z + (i-(rows-1)/2)*r*2.15;
-      var wh = new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.32,16), rub); wh.rotation.z = Math.PI/2; wh.position.set(wx, -A.gearH+r, wz); gear.add(wh);
-      var hb = new THREE.Mesh(new THREE.CylinderGeometry(r*0.5,r*0.5,0.34,10), steel); hb.rotation.z = Math.PI/2; hb.position.copy(wh.position); gear.add(hb); }
-    var beam = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,rows*r*2.15), steel); beam.position.set(x, -A.gearH+r, z); gear.add(beam); }
-
-  if (type==="vulcan"){
-    // fuselage: long white radome nose, the crew cabin bubble, ECM tail cone of the B.2
-    body([[-15.45,0.04,0.04,-0.14],[-15.1,0.34,0.32,-0.13],[-14.3,0.64,0.62,-0.1],[-13.1,0.95,0.95,-0.05],[-11.7,1.22,1.25,0.02],[-10.1,1.42,1.47,0.07],[-8.6,1.5,1.55,0.1],[-5,1.5,1.55,0.1],[3,1.5,1.5,0.1],[8.5,1.38,1.3,0.12],[11.6,1.1,1.0,0.22],[13.8,0.72,0.66,0.3],[14.7,0.32,0.3,0.32]], -14.2, { z0:-3.4, z1:5.0, w:1.0 });
-    ell(1.02,0.92,2.6, 0,1.2,-9.7, canM, true);                       // the cabin canopy, small fighter-like windows
-    ell(0.55,0.42,1.6, 0,-1.32,-10.4, metal({ color:P.belly }));          // visual bomb aimer's blister under the nose
-    decal(new THREE.MeshStandardMaterial({ map:TX.chin, roughness:0.1 }), 0.62, 0.34, 0, -1.4, -11.9, Math.PI, -0.5);
-    // the Phase 2C wing: compound leading edge, straight trailing edge, enormous root chord
-    var LEv = function(x){ return x < 8.6 ? -7.9 + (x-1.4)*1.25 : x < 13.4 ? 1.1 + (x-8.6)*0.92 : 5.5 + (x-13.4)*0.86; };
-    var vs = [1.4,3,4.7,6.5,8.6,11,13.4,15.4,16.9].map(function(x){ var f = (x-1.4)/15.5, le = LEv(x), te = 10.5 + f*0.4; return { o:[x, -0.18 - f*0.1, le], c:te-le, t:0.135 - f*0.07 }; });
-    wings(vs);
-    // four Olympus engines in pairs: two intakes each side in the leading edge, jet pipes out of the trailing edge
-    [1,-1].forEach(function(s){ intake(2.45, -0.2, LEv(2.45)-0.05, 1.5, 0.95, 0.9, s); intake(3.95, -0.22, LEv(3.95)-0.05, 1.45, 0.9, 0.9, s);
-      jetpipe(2.4, -0.24, 10.75, 0.5, 1.0, s); jetpipe(3.85, -0.26, 10.8, 0.5, 1.0, s); });
-    // fin and rudder
-    surf([0,0.35,0.7,1].map(function(f){ return { o:[0, 1.25+f*4.35, 5.0+f*4.9], c:8.5-f*6.3, t:0.09-0.02*f }; }), true, false);
-    // refuelling probe on the nose
-    var pr = cyl(0.07,0.05,2.0,8,steel); pr.position.set(0,-0.13,-16.4); g.add(pr); var pt = cyl(0.12,0.08,0.3,8,steel); pt.position.set(0,-0.13,-17.45); g.add(pt); u.probe = new THREE.Vector3(0,-0.13,-17.6);
-    // markings
-    [1,-1].forEach(function(s){ decal(TX.roundel[pale], 1.6,1.6, 1.52*s, 0.25, -6.2, s*Math.PI/2); decal(serialMat(), 3.2,0.8, 1.42*s, 0.1, 7.5, s*Math.PI/2);
-      decal(TX.flash[pale], 1.5,1.6, 0.14*s, 3.4, 8.4, s*Math.PI/2);
-      decal(TX.roundel[pale], 3.0,3.0, 12.6*s, -0.12+0.18, 7.6, 0, -Math.PI/2); decal(TX.roundel[pale], 3.0,3.0, 12.6*s, -0.12-0.24, 7.6, 0, Math.PI/2); });
-    // bomb doors (the long bay under the centre section)
-    u.bay = [-3.4, 5.0]; u.bayW = 1.0; u.bayY = -1.5;
-    // gear: two eight-wheel bogies and the tall nose leg
-    [1,-1].forEach(function(s){ bogie(4.9*s, 2.2, 4, 2, 0.48, A.gearH-0.5); });
-    bogie(0, -9.4, 1, 2, 0.45, A.gearH-0.7);
-    u.hatch = new THREE.Vector3(0.6,-1.5,-8.6); u.tailZ = 14.8; u.noseZ = -15.4; u.wingY = -0.2;
-  } else if (type==="victor"){
-    // fuselage: the deep nose with the bomb aimer's glazing, long slim body, airbrake tail cone
-    body([[-17.6,0.06,0.06,-0.4],[-17.25,0.62,0.55,-0.38],[-16.5,1.1,1.0,-0.3],[-15.3,1.42,1.38,-0.18],[-13.6,1.56,1.6,-0.05],[-11.5,1.56,1.62,0],[4,1.52,1.56,0],[9.5,1.34,1.38,0.12],[13.6,0.98,1.02,0.3],[16.6,0.6,0.6,0.42],[17.6,0.24,0.24,0.46]], null, { z0:-6.5, z1:4.5, w:1.1 });
-    ell(1.3,0.95,2.8, 0,0.95,-14.4, canM, true);                        // flush cockpit windows on the nose top
-    var chin = ell(0.95,0.75,1.1, 0,-0.58,-16.75, chinM); chin.scale.x = 0.95; // glazed nose for the visual bomb aimer
-    // the crescent wing: three sweep angles, root swept hardest
-    var LEc = function(x){ return x < 5.2 ? -6.4 + (x-1.5)*1.11 : x < 9.4 ? -2.3 + (x-5.2)*0.76 : 0.9 + (x-9.4)*0.58; };
-    var TEc = function(x){ return x < 5.2 ? 5.6 + (x-1.5)*0.12 : x < 13 ? 6.04 + (x-5.2)*0.27 : 8.15 + (x-13)*0.05; };
-    var cs = [1.5,3.3,5.2,7.2,9.4,11.6,13.8,16.2,18.3].map(function(x){ var f = (x-1.5)/16.8, le = LEc(x), te = TEc(x); return { o:[x, -0.55 + f*0.15, le], c:te-le, t:0.14 - f*0.075 }; });
-    wings(cs);
-    [1,-1].forEach(function(s){ intake(3.15, -0.5, LEc(3.15)-0.05, 3.1, 1.05, 0.83, s);
-      jetpipe(2.5, -0.6, 6.7, 0.55, 1.6, s); jetpipe(3.85, -0.6, 6.9, 0.55, 1.6, s); });
-    // tall swept fin with the T-tailplane on top (with strong dihedral)
-    surf([0,0.4,0.75,1].map(function(f){ return { o:[0, 1.3+f*4.9, 8.4+f*5.2], c:6.8-f*3.2, t:0.085 }; }), true, false);
-    var tps = [0.15,2,4,6.0].map(function(x){ var f = x/6.0; return { o:[x, 6.2 + x*0.27, 13.55 + x*0.85], c:3.3-f*1.75, t:0.08 }; });
-    surf(tps, false, false); surf(tps, false, true);
-    ell(0.32,0.32,1.5, 0,6.25,15.0, nac);                                 // bullet fairing at the fin top
-    var pr2 = cyl(0.07,0.05,2.2,8,steel); pr2.position.set(0,1.1,-17.4); pr2.rotation.x = 0.05; g.add(pr2); var pt2 = cyl(0.12,0.08,0.3,8,steel); pt2.position.set(0,1.15,-18.55); g.add(pt2); u.probe = new THREE.Vector3(0,1.15,-18.7);
-    [1,-1].forEach(function(s){ decal(TX.roundel[pale], 1.7,1.7, 1.58*s, 0.2, -9.5, s*Math.PI/2); decal(serialMat(), 3.4,0.8, 1.5*s, 0.0, 8.0, s*Math.PI/2);
-      decal(TX.flash[pale], 1.5,1.7, 0.16*s, 2.8, 11.2, s*Math.PI/2);
-      decal(TX.roundel[pale], 2.6,2.6, 13.5*s, -0.38+0.2, 5.0, 0, -Math.PI/2); decal(TX.roundel[pale], 2.6,2.6, 13.5*s, -0.38-0.22, 5.0, 0, Math.PI/2); });
-    u.bay = [-6.5, 4.5]; u.bayW = 1.1; u.bayY = -1.55;
-    [1,-1].forEach(function(s){ bogie(5.6*s, 1.6, 4, 2, 0.45, A.gearH-0.9); });
-    bogie(0, -12.8, 1, 2, 0.42, A.gearH-0.8);
-    u.hatch = new THREE.Vector3(1.4,-0.6,-13.4); u.tailZ = 17.6; u.noseZ = -17.6; u.wingY = -0.5;
-  } else {
-    // Valiant: round body, shoulder wing, framed cockpit roof, ventral bomb-aiming blister
-    body([[-16.5,0.06,0.06,-0.2],[-16.1,0.6,0.6,-0.18],[-15.0,1.1,1.1,-0.12],[-13.3,1.42,1.44,-0.05],[-11.4,1.5,1.55,0],[6,1.5,1.55,0],[10,1.36,1.4,0.1],[13.5,0.95,1.0,0.25],[15.8,0.55,0.6,0.35],[16.5,0.22,0.22,0.4]], null, opt.tanker ? null : { z0:-5.5, z1:5.0, w:1.05 });
-    ell(1.0,0.82,2.5, 0,1.12,-12.5, canM, true);
-    ell(0.52,0.42,1.7, 0,-1.38,-12.2, metal({ color:P.belly }));
-    decal(new THREE.MeshStandardMaterial({ map:TX.chin, roughness:0.1 }), 0.6, 0.34, 0, -1.48, -13.8, Math.PI, -0.5);
-    var LEa = function(x){ return x < 6 ? -4.6 + (x-1.4)*1.0 : x < 11 ? 0 + (x-6)*0.62 : 3.1 + (x-11)*0.45; };
-    var TEa = function(x){ return 5.4 + (x-1.4)*0.13; };
-    var as = [1.4,3,4.6,6,8.5,11,14.2,17.4].map(function(x){ var f = (x-1.4)/16, le = LEa(x); return { o:[x, 0.95 - f*0.05, le], c:TEa(x)-le, t:0.125 - f*0.05 }; });
-    wings(as);
-    [1,-1].forEach(function(s){ intake(2.45, 0.95, LEa(2.45)-0.04, 1.35, 0.62, 0.78, s); intake(3.85, 0.95, LEa(3.85)-0.04, 1.3, 0.58, 0.78, s);
-      jetpipe(2.4, 0.8, 6.2, 0.47, 1.5, s); jetpipe(3.8, 0.8, 6.45, 0.47, 1.5, s);
-      // 1,650 gallon underwing slipper tanks
-      var tk = b52Lathe([[-4.8,0.02],[-4.1,0.3],[-2.8,0.55],[-0.6,0.64],[1.6,0.62],[3.2,0.48],[4.3,0.24],[4.8,0.03]], TOUCH?10:16, nac); tk.position.set(9.2*s, 0.3, LEa(9.2)+1.4); g.add(tk);
-      var tp = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.4,3.2), nac); tp.position.set(9.2*s, 0.66, LEa(9.2)+1.9); g.add(tp); });
-    // fin with the tailplane set a third of the way up
-    surf([0,0.35,0.7,1].map(function(f){ return { o:[0, 1.3+f*5.6, 9.6+f*4.3], c:6.6-f*3.4, t:0.09 }; }), true, false);
-    var vt = [0.15,2,3.8,5.3].map(function(x){ var f = x/5.3; return { o:[x, 3.1 + x*0.17, 12.0 + x*0.62], c:3.4-f*1.8, t:0.08 }; });
-    surf(vt, false, false); surf(vt, false, true);
-    var pr3 = cyl(0.07,0.05,2.4,8,steel); pr3.position.set(0,0.1,-17.6); g.add(pr3); var pt3 = cyl(0.12,0.08,0.3,8,steel); pt3.position.set(0,0.1,-18.85); g.add(pt3); u.probe = new THREE.Vector3(0,0.1,-19);
-    [1,-1].forEach(function(s){ decal(TX.roundel[pale], 1.7,1.7, 1.52*s, 0.0, -5.0, s*Math.PI/2); decal(serialMat(), 3.2,0.8, 1.4*s, -0.1, 9.2, s*Math.PI/2);
-      decal(TX.flash[pale], 1.5,1.7, 0.16*s, 2.2, 12.2, s*Math.PI/2);
-      decal(TX.roundel[pale], 2.6,2.6, 13.4*s, 0.92+0.2, 5.4, 0, -Math.PI/2); decal(TX.roundel[pale], 2.6,2.6, 13.4*s, 0.92-0.2, 5.4, 0, Math.PI/2); });
-    u.bay = [-5.5, 5.0]; u.bayW = 1.05; u.bayY = -1.5;
-    [1,-1].forEach(function(s){ bogie(4.3*s, 0.6, 2, 2, 0.55, A.gearH-0.6); });
-    bogie(0, -12.6, 1, 2, 0.42, A.gearH-0.6);
-    u.hatch = new THREE.Vector3(1.2,-1.0,-11.0); u.tailZ = 16.6; u.noseZ = -16.5; u.wingY = 0.95;
-    if (opt.tanker){
-      // the Mk 16 hose drum unit in the bomb bay, with its signal lights, trailing a hose and drogue
-      var hdu = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.5,3.2), dark); hdu.position.set(0,-1.55,2.2); g.add(hdu);
-      var lights = []; [0xff3030,0xffb020,0x30ff60].forEach(function(c, i){ var L = new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6), new THREE.MeshBasicMaterial({ color:c })); L.position.set(-0.4+i*0.4, -1.82, 3.6); g.add(L); lights.push(L); });
-      u.lights = lights; u.hosePivot = new THREE.Vector3(0,-1.7,3.6);
-    }
-  }
-  // the bomb bay: a dark cavity with the weapon on its carrier, behind two hinged doors
-  if (!opt.tanker){
-    var bz = (u.bay[0]+u.bay[1])/2, bLen = u.bay[1]-u.bay[0], bayH = 1.9;
-    var bayIn = new THREE.Mesh(new THREE.BoxGeometry(u.bayW*2, bayH, bLen), new THREE.MeshStandardMaterial({ color:0x4f5a52, roughness:0.85, side:THREE.BackSide }));
-    bayIn.position.set(0, u.bayY+bayH/2, bz); g.add(bayIn);
-    var ribM = new THREE.MeshStandardMaterial({ color:0x353d38, roughness:0.9 });
-    for (var rb=0; rb<6; rb++){ var rz = u.bay[0]+0.5+rb*(bLen-1)/5;
-      [1,-1].forEach(function(sd){ var fr = new THREE.Mesh(new THREE.BoxGeometry(0.07, bayH-0.1, 0.08), ribM); fr.position.set(sd*(u.bayW-0.04), u.bayY+bayH/2, rz); g.add(fr); });
-      var tb = new THREE.Mesh(new THREE.BoxGeometry(u.bayW*2, 0.08, 0.08), ribM); tb.position.set(0, u.bayY+bayH-0.06, rz); g.add(tb); }
-    var bombs = [];
-    if (type==="valiant"){ [-0.45,0.45].forEach(function(x){ var wb = makeB28(); wb.position.set(x, u.bayY+0.8, bz); g.add(wb); bombs.push(wb); }); }
-    else { var ys = makeYellowSun(); ys.position.set(0, u.bayY+0.74, bz); g.add(ys); bombs.push(ys); }
-    var rack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 2.6), ribM); rack.position.set(0, u.bayY+bayH-0.3, bz); g.add(rack);
-    u.bombs = bombs;
-  }
-  // bomb bay doors as two hinged halves
-  var dl = new THREE.Group(), dr = new THREE.Group(), bl = u.bay[1]-u.bay[0];
-  var d1 = new THREE.Mesh(new THREE.BoxGeometry(u.bayW,0.07,bl), dmM); d1.position.x = u.bayW/2; dl.add(d1); dl.position.set(-u.bayW, u.bayY, (u.bay[0]+u.bay[1])/2);
-  var d2 = new THREE.Mesh(new THREE.BoxGeometry(u.bayW,0.07,bl), dmM); d2.position.x = -u.bayW/2; dr.add(d2); dr.position.set(u.bayW, u.bayY, (u.bay[0]+u.bay[1])/2);
-  g.add(dl); g.add(dr);
-  g.add(gear);
-  u.gear = gear; u.doorL = dl; u.doorR = dr; u.exhaust = exh; u.geos = geos; u.mats = [bodyMat,skinMat,nac,dmM,canM]; u.nac = nac; u.dmM = dmM; u.canM = canM;
-  g.userData = u;
-  return g;
-}
-function repaintBomber(b, idx){
-  var P = PAINTS[idx], u = b.userData;
-  u.geos.forEach(function(gg){ vfPaint(gg, P, u.type==="vulcan" ? -14.2 : null); });
-  u.mats.forEach(function(m){ m.metalness = P.metal||0; });
-  u.nac.color.setHex(P.top); u.dmM.color.setHex(P.belly); u.canM.color.setHex(P.top);
-}
+function makeB28(){ return air().b28(); }
+function makeYellowSun(){ return air().yellowSun(); }
+// the aeroplanes themselves are built in bomber-aircraft.js
+var AIRM = null;
+function air(){ if (!AIRM) AIRM = BomberAircraft({ W:W, S:S, touch:TOUCH, glowTex:glowTex, env:b52Env, scene:function(){ return scene; }, british:true }); return AIRM; }
+function makeBomber(paintIdx, type, opt){ type = type || acType(); var b = air().vbomber(type, PAINTS[paintIdx||0], paintIdx||0, opt||{}, ACFT[type]); setDoors(b, 0); return b; }
+function repaintBomber(b, idx){ var n = makeBomber(idx, b.userData.type), u = n.userData; b.clear(); while (n.children.length) b.add(n.children[0]); b.userData = u; }
 
 /* ---- shared helpers for the other 1962 aircraft and weapons ---- */
 function stdM(col, met, rough, extra){ var env = b52Env(), o = { color:col, metalness:met==null?0.6:met, roughness:rough==null?0.42:rough }; if (extra) for (var k in extra) o[k] = extra[k]; var m = new THREE.MeshStandardMaterial(o); if (env) m.envMap = env; return m; }
@@ -1212,53 +1042,9 @@ function redTex(){
     num: decalM(128,64,function(x,w,h){ x.clearRect(0,0,w,h); x.fillStyle="#c8141c"; x.font="bold 54px Arial,Helvetica,sans-serif"; x.textAlign="center"; x.fillText("17", w/2, 52); }) };
   return REDTEX;
 }
-// K-13 (AA-2 "Atoll") heat-seeking missile. Nose to -Z.
-function makeAtoll(){
-  var g = new THREE.Group(), m = stdM(0xe6e8e6, 0.3, 0.5);
-  var b = cyl(0.065,0.065,2.6,8,m); g.add(b);
-  var n = new THREE.Mesh(new THREE.SphereGeometry(0.065,8,6), stdM(0x20242a,0.6,0.2)); n.position.z = -1.3; g.add(n);
-  crossFins(g, -0.95, 0.19, 0.2, m, Math.PI/4); crossFins(g, 1.05, 0.27, 0.42, m, Math.PI/4);
-  return g;
-}
-// S-75 Dvina (SA-2 "Guideline"): a two-stage missile 10.6 m long. Fat booster with big fins, slim sustainer with wings.
-function makeSA2(){
-  var g = new THREE.Group(), m = stdM(0xdfe2de, 0.25, 0.5), dk = stdM(0x3b4034, 0.2, 0.7);
-  g.add(b52Lathe([[-5.3,0.0],[-4.9,0.09],[-4.2,0.19],[-3.3,0.25],[2.5,0.25],[2.7,0.325],[5.2,0.325],[5.3,0.26]], 10, m));
-  crossFins(g, -3.7, 0.42, 0.3, m, Math.PI/4);      // small nose fins
-  crossFins(g, 0.9, 0.85, 1.25, m, Math.PI/4);      // sustainer wings
-  crossFins(g, 2.35, 0.5, 0.3, m, Math.PI/4);       // control fins
-  crossFins(g, 4.45, 1.25, 1.5, dk, 0);             // booster fins
-  var nz = cyl(0.2,0.27,0.3,8,dk); nz.position.z = 5.4; g.add(nz);
-  return g;
-}
-// MiG-21F-13 "Fishbed": the small silver delta-wing interceptor that defended Soviet air space in 1962
-function makeFighter(){
-  var g = new THREE.Group(), PT = { top:0xbfc5c9, belly:0xbfc5c9 }, TX = redTex();
-  var skin = stdM(0xbfc5c9, 0.8, 0.35), sm = surfM(0.8), dark = stdM(0x2a2d30, 0.4, 0.6, { side:THREE.DoubleSide });
-  g.add(b52Lathe([[-6.5,0.36],[-6.3,0.44],[-5,0.58],[-3,0.68],[-0.5,0.72],[3.5,0.72],[5.6,0.64],[6.7,0.56]], 14, skin));
-  var inn = new THREE.Mesh(new THREE.CircleGeometry(0.36,12), dark); inn.position.z = -6.42; inn.rotation.y = Math.PI; g.add(inn);
-  var cone = new THREE.Mesh(new THREE.ConeGeometry(0.2,1.0,10), stdM(0x4f6e4c,0.1,0.6)); cone.rotation.x = -Math.PI/2; cone.position.z = -6.75; g.add(cone);
-  var pit = cyl(0.025,0.025,2.6,5,dark); pit.position.set(0,-0.42,-7.4); g.add(pit);
-  var can = new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8), stdM(0x1a2836,0.7,0.08)); can.scale.set(0.8,0.78,2.5); can.position.set(0,0.52,-3.3); g.add(can);
-  var spine = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.3,5.2), skin); spine.position.set(0,0.66,0.6); g.add(spine);
-  var wsec = [{ o:[0.5,-0.12,-1.9], c:5.6, t:0.045 }, { o:[3.58,-0.2,2.75], c:0.85, t:0.04 }];
-  var tsec = [{ o:[0.45,0.02,4.4], c:2.3, t:0.05 }, { o:[1.87,0.02,6.3], c:0.75, t:0.04 }];
-  [false,true].forEach(function(m){ g.add(surf(wsec,false,m,PT,sm)); g.add(surf(tsec,false,m,PT,sm)); });
-  g.add(surf([{ o:[0,0.6,1.7], c:4.9, t:0.05 }, { o:[0,3.35,5.6], c:1.3, t:0.04 }], true, false, PT, sm));
-  var vf = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.55,2.4), skin); vf.position.set(0,-0.9,4.6); vf.rotation.x = -0.12; g.add(vf);
-  var noz = cyl(0.53,0.5,0.5,12,dark); noz.position.z = 6.9; g.add(noz);
-  [1,-1].forEach(function(s){
-    var py = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.24,1.2), skin); py.position.set(2.0*s,-0.3,1.4); g.add(py);
-    var k13 = makeAtoll(); k13.position.set(2.0*s,-0.48,1.2); g.add(k13);
-    var st = new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15), TX.star); st.position.set(0.07*s,1.95,4.5); st.rotation.y = s*Math.PI/2; g.add(st);
-    var sw = new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2), TX.star); sw.rotation.x = -Math.PI/2; sw.position.set(2.2*s,-0.04,2.3); g.add(sw);
-    var sb = new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2), TX.star); sb.rotation.x = Math.PI/2; sb.position.set(2.2*s,-0.3,2.3); g.add(sb);
-    var nm = new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.45), TX.num); nm.position.set(0.63*s,0.12,-4.5); nm.rotation.y = s*Math.PI/2; if (s<0) nm.scale.x = 1; g.add(nm);
-  });
-  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, color:0xffa060, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })); glow.scale.set(3,3,3); glow.position.z = 7.5; g.add(glow);
-  g.userData.glow = glow;
-  return g;
-}
+function makeAtoll(){ return air().atoll(); }
+function makeSA2(){ return air().sa2(); }
+function makeFighter(){ return air().mig21(); }
 
 function makeCrewman(suit){
   var g = new THREE.Group(), sm = suit ? lam(suit) : MAT.olive;
@@ -2050,7 +1836,7 @@ function beginTakeoff(){
   pads.slice(1).forEach(function(b){ scene.remove(b); });
   others.forEach(function(o){ scene.remove(o.c); }); if (ring) scene.remove(ring);
   show("defPill", false); newPlane(0, GH(), 200, 0, 0); P.ground = true; P.thr = 0;
-  syncBomber(); bomber.userData.gear.visible = true;
+  syncBomber(); air().gear(bomber, true, true); air().flap(bomber, 0.5, true);
   aiBomber = makeBomber(0, ACK[(ACK.indexOf(acType())+1)%3]); G.aiY = aiBomber.userData.gearH; aiBomber.position.set(0,G.aiY,-700); scene.add(aiBomber); G.aiSpd = 55;
   W.adopt(scene); W.focus(P.pos, 150); hudFor("takeoff");
   objective(real() ? "Push the throttle to full (Shift), then pull up at 140 knots" : "Full power! Pull up when you reach 140 knots");
@@ -2081,14 +1867,15 @@ function updateTakeoff(dt){
   } else {
     fly(dt, st.x, Math.max(-0.2, climb) || 0.5);
     if (P.pos.y < GH()){ P.pos.y = GH(); P.pitch = Math.max(P.pitch, 0); }
-    if (P.pos.y > 60) bomber.userData.gear.visible = false;
+    if (P.pos.y > 25) air().gear(bomber, false);
     if (P.pos.y > 380 && !G.toDone){ G.toDone = true; fadeTo("Climbing out to meet the Valiant tanker", "Over the North Sea, an hour later", 1800, beginRefuel); }
   }
   syncBomber();
   // AI bomber ahead
   G.aiSpd = Math.min(G.aiSpd + dt*6, 150); aiBomber.position.z -= G.aiSpd*dt;
   if (G.aiSpd > 75){ G.aiY += (G.aiSpd-75)*0.12*dt; aiBomber.rotation.x = Math.min(0.12, (G.aiSpd-75)*0.004); }
-  aiBomber.position.y = G.aiY; if (G.aiY > 60) aiBomber.userData.gear.visible = false;
+  if (P.pos.y > 150) air().flap(bomber, 0);
+  aiBomber.position.y = G.aiY; if (G.aiY > 25) air().gear(aiBomber, false);
   if (Math.random() < dt*20) bomber.userData.exhaust.forEach(function(e,i){ if (i%2) return; V2.copy(e).applyQuaternion(bomber.quaternion).add(bomber.position); puff(V2, { color:0x4a4a4a, size:2.5, grow:4, life:2, op:0.22*P.thr, v:new THREE.Vector3(0,1,0) }); });
   engineSet(0.35+P.thr*0.65, false);
   chaseCam(dt, 70, 16, 40);
@@ -2102,16 +1889,7 @@ function updateTakeoff(dt){
    red = stay clear, amber = clear to make contact, green = fuel flowing. */
 var HOSE_REST = new THREE.Vector3(0,-8.6,28.5), CONTACT = new THREE.Vector3();
 var hoseSegs = [], drogue = null, segGeo = null;
-function makeDrogue(){
-  var g = new THREE.Group();
-  var ribM = lam(0xd9dcdc, { side:THREE.DoubleSide });
-  var bask = new THREE.Mesh(new THREE.LatheGeometry([[0.12,0],[0.2,0.12],[0.38,0.4],[0.55,0.75],[0.62,0.9]].map(function(p){ return new THREE.Vector2(p[0], p[1]); }), 18), new THREE.MeshLambertMaterial({ color:0xb7bcbf, side:THREE.DoubleSide, transparent:true, opacity:0.8 }));
-  bask.rotation.x = Math.PI/2; g.add(bask);   // the open end faces backwards (+Z), towards the receiver
-  var rim = new THREE.Mesh(new THREE.TorusGeometry(0.62,0.05,6,20), lam(0x222222)); rim.position.z = 0.9; g.add(rim);
-  for (var i=0;i<8;i++){ var r = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.03,0.95), ribM); var a = i/8*TAU; r.position.set(Math.cos(a)*0.38, Math.sin(a)*0.38, 0.45); r.lookAt(Math.cos(a)*0.62, Math.sin(a)*0.62, 0.9); g.add(r); }
-  var cpl = cyl(0.14,0.14,0.5,10,lam(0x8a8f93)); cpl.position.z = -0.15; g.add(cpl);
-  return g;
-}
+function makeDrogue(){ return air().drogue(); }
 function hoseDraw(from, to, sag){
   if (!segGeo){ segGeo = new THREE.CylinderGeometry(0.075,0.075,1,6); segGeo.rotateX(Math.PI/2); segGeo.translate(0,0,0.5); }
   var N = 14, mid = V3.copy(from).add(to).multiplyScalar(0.5); mid.y -= sag;
@@ -2130,8 +1908,8 @@ function beginRefuel(){
   scene.fog.near = 4000; scene.fog.far = 34000;
   G.sea = W.sea(scene, 60000, 0x16364f);
   cloudG = clouds(scene, S.gfx?54:26, 1050, 2100, 9000);
-  bomber = makeBomber(S.paint); scene.add(bomber); bomber.userData.gear.visible = false;
-  tanker = makeBomber(0, "valiant", { tanker:true }); tanker.userData.gear.visible = false; scene.add(tanker);
+  bomber = makeBomber(S.paint); scene.add(bomber); air().gear(bomber, false, true);
+  tanker = makeBomber(0, "valiant", { tanker:true }); air().gear(tanker, false, true); scene.add(tanker);
   drogue = makeDrogue(); scene.add(drogue);
   CONTACT.copy(HOSE_REST).sub(bomber.userData.probe);
   var keepHp = P ? P.hp : null;
@@ -2485,7 +2263,7 @@ function beginPenetrate(){
   showScreen(null); show("codeBox", false);
   freshScene(); G.phase = "pen"; G.t = 0; camInit = false; turnK = 1; G.station = 0;
   var m = G.mis; setupSky(scene, m.tod, m.wx);
-  bomber = makeBomber(S.paint); scene.add(bomber); bomber.userData.gear.visible = false;
+  bomber = makeBomber(S.paint); scene.add(bomber); air().gear(bomber, false, true);
   var hp = P ? P.hp : null;
   newPlane(G.route[0].x + rnd(-200,200), 160, 4200, 0, 140); P.thr = 0.8; if (hp) P.hp = hp;
   W.buildTerrain(scene, m, G.route); terrainUpdate(P.pos, true);
@@ -2568,7 +2346,7 @@ function bailOut(msg){
 }
 function spawnChute(p, crew){
   var g = new THREE.Group();
-  var can = new THREE.Mesh(new THREE.SphereGeometry(4,10,6,0,TAU,0,Math.PI/2), crew?MAT.chuteW:MAT.chute); can.position.y = 7; g.add(can);
+  var can = air().crewChute(crew); can.position.y = 8.6; g.add(can);
   var man = makeCrewman(crew?null:0x6b6b6b); man.scale.setScalar(1.4); g.add(man);
   g.position.copy(p); scene.add(g); chutes.push({ g:g, t:0 });
 }
@@ -2926,16 +2704,7 @@ function setDoors(b, k){
   var u = b.userData; if (!u.doorL || u.doorK === k) return; u.doorK = k;
   var e = k*k*(3-2*k), a = 1.5*e; u.doorL.rotation.z = -a; u.doorR.rotation.z = a;
 }
-var chuteTex = canvasTex(64,64,function(x,w,h){ for (var i=0;i<8;i++){ x.fillStyle = i%2 ? "#ece9e0" : "#c8732e"; x.fillRect(0,i*8,w,8); } x.fillStyle="rgba(0,0,0,.25)"; for (var k=0;k<16;k++) x.fillRect(k*4,0,1,h); });
-var chuteMat = new THREE.MeshBasicMaterial({ map:chuteTex, side:THREE.DoubleSide });
-var lineMat = new THREE.LineBasicMaterial({ color:0xd8d8d0, transparent:true, opacity:0.7 });
-function makeChute(r, dist, z0){
-  var g = new THREE.Group(), geo = new THREE.SphereGeometry(r,16,6,0,TAU,0,Math.PI/2); geo.rotateX(Math.PI/2); geo.scale(1,1,0.75);
-  var can = new THREE.Mesh(geo, chuteMat); can.position.z = dist; g.add(can);
-  var pts = []; for (var i=0;i<8;i++){ var a = i/8*TAU; pts.push(0,0,z0, Math.cos(a)*r, Math.sin(a)*r, dist); }
-  var lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pts,3)); g.add(new THREE.LineSegments(lg, lineMat));
-  g.visible = false; return g;
-}
+function makeChute(r, dist, z0){ return air().weaponChute(r, dist, z0||1.8); }
 function detDelay(){ return real() ? 14 : 11; }
 function wName(){ return bomber && bomber.userData.type==="valiant" ? "Mk 28" : "Yellow Sun"; }
 function tryRelease(auto){
@@ -3434,7 +3203,7 @@ function toMenu(){
 function menuShow(){ // the chosen V-bomber flies past over the clouds
   if (G.phase!=="menu") return;
   var z = menuBomber ? menuBomber.position.z : 0; if (menuBomber) scene.remove(menuBomber);
-  menuBomber = makeBomber(S.paint); menuBomber.userData.gear.visible = false; menuBomber.position.set(0,1800,z); scene.add(menuBomber); W.adopt(menuBomber); W.focus(menuBomber.position, 60);
+  menuBomber = makeBomber(S.paint); air().gear(menuBomber, false, true); menuBomber.position.set(0,1800,z); scene.add(menuBomber); W.adopt(menuBomber); W.focus(menuBomber.position, 60);
 }
 function updateMenu(dt){
   G.t += dt;
@@ -3456,7 +3225,7 @@ var PLAY = BomberPlay({ W:W, G:G, S:S, $:$, touch:TOUCH, special:SPECIAL, britis
   missiles:function(){ return missiles; }, sites:function(){ return sites; }, fwd:fwd, radio:radio, banner:banner, objective:objective, beep:beep, burst:burst, boom:boom, sfx:function(n,v,r){ sfxPlay(n, { vol:v, rate:r }); },
   damage:damage, cockpit:function(){ return ckOk(); }, tip:function(){ return VTIP[bomber.userData.type] || [17,0.6,8]; }, tailZ:function(){ return bomber.userData.type==="victor" ? 17 : 15; }, gh:function(){ return GH(); }, houndPos:null,
   fade:fadeTo, setupSky:function(t,w){ return setupSky(scene, t, w); }, newPlane:newPlane, sync:syncBomber, hud:hudFor, buttons:setButtons, act:setAct, engine:function(l){ engineSet(l, false); }, fly:fly,
-  landScene:function(tod){ buildAirfield(scene, tod); bomber = makeBomber(S.paint); scene.add(bomber); bomber.userData.gear.visible = true; cloudG = clouds(scene, S.gfx?22:8, 1100, 1900, 7500); return bomber; },
+  landScene:function(tod){ buildAirfield(scene, tod); bomber = makeBomber(S.paint); scene.add(bomber); air().gear(bomber, true, true); air().flap(bomber, 1, true); cloudG = clouds(scene, S.gfx?22:8, 1100, 1900, 7500); return bomber; },
   anim:function(dt){ cloudsFollow(cloudG, P.pos); }, camera:function(dt, back, up, look){ chaseCam(dt, back, up, look); cockpitCam(dt); shakeCam(dt); }, end:function(){ endMission(true); } });
 function frame(now){
   requestAnimationFrame(frame);
@@ -3472,8 +3241,13 @@ function frame(now){
     } catch(e){ if (!frame.err){ frame.err = 1; console.error(e); } }
     if (sky) sky.position.copy(camera.position);
   }
-  if (!G.paused){ PLAY.lens(dt, camera); W.step(dt, camera); }
+  if (!G.paused){ PLAY.lens(dt, camera); airStep(dt); W.step(dt, camera); }
   if (!G.noRender){ W.render(scene, camera); bayRender(); }
+}
+// work the control surfaces, lights, heat, smoke and contrails of every aeroplane in the scene
+function airStep(dt){
+  if (!AIRM) return; var ph = G.phase, st = stick(), fly = P && (ph==="takeoff"||ph==="refuel"||ph==="pen"||ph==="land");
+  air().step(dt, { mine:fly ? bomber : null, x:fly ? st.x : 0, y:fly ? (S.inv ? -st.y : st.y) : 0, thr:P ? P.thr : 0.6, high:ph==="menu"||ph==="refuel", conA:ph==="refuel" ? 0.16 : 0.5, land:ph==="takeoff"||ph==="land" });
 }
 var hfT = 0;
 function hudFlight(){
@@ -3487,7 +3261,9 @@ toMenu();
 requestAnimationFrame(frame);
 try { if (window.Leaderboard && Leaderboard.mount) Leaderboard.mount({ el:"lb", game:GAME, dir:"desc", unit:"pts", title:"V-Force 1962 · total score" }); } catch(e){}
 // debug hooks for testing
-window.AF = { PLAY:PLAY, view:function(t,v,paint,opt){ G.phase="view"; showScreen(null); freshScene(); setupSky(scene,"day"); var gr=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), lam(0x6b7a52)); gr.rotation.x=-Math.PI/2; scene.add(gr); bomber=makeBomber(paint||0,t,opt||{}); bomber.position.y=ACFT[t].gearH; scene.add(bomber); camera.fov=40; camera.updateProjectionMatrix(); camera.position.set(v[0],v[1]+ACFT[t].gearH,v[2]); camera.lookAt(0,ACFT[t].gearH*0.6,(v[3]||0)); return bomber.userData.type; }, showCode:showCode, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, ref:function(){ return { light:G.light, push:+(G.push||0).toFixed(2), c:G.inContact, fuel:Math.round(P.fuel), done:G.refDone, rel:V3.copy(P.pos).sub(G.tk).sub(CONTACT).toArray().map(function(v){return +v.toFixed(1);}), t:+G.t.toFixed(1), cam:camera.position.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}), dp:G.dPos.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}) }; }, ts:function(n){ G.ts=n; }, camAt:function(x,y,z,lx,ly,lz){ G.paused=true; camera.position.set(x,y,z); camera.lookAt(lx,ly,lz); }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
+window.AF = { PLAY:PLAY, air:air, view:function(t,v,paint,opt){ opt = opt||{}; G.phase="view"; showScreen(null); freshScene(); setupSky(scene, opt.tod||"day"); var gr=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000), lam(0x6b7a52)); gr.rotation.x=-Math.PI/2; scene.add(gr);
+  var ac = ACFT[t], o = ac ? makeBomber(paint||0,t,opt) : { mig:makeFighter, atoll:makeAtoll, sa2:makeSA2, b28:makeB28, ys:makeYellowSun, drogue:makeDrogue, chute:function(){ return air().crewChute(true); }, ychute:function(){ var c = makeChute(9, 20, 3.2); c.visible = true; c.add(makeYellowSun()); return c; } }[t](), y = ac && opt.y==null ? ac.gearH : (opt.y==null ? 3 : opt.y); o.position.y = y; scene.add(o); if (ac) bomber = o; W.adopt(scene); W.focus(o.position, opt.r||30);
+  camera.fov=opt.fov||40; camera.updateProjectionMatrix(); camera.position.set(v[0],v[1]+y,v[2]); camera.lookAt(0,y+(v[4]||0),v[3]||0); AF.obj = o; return t; }, showCode:showCode, G:G, S:S, get P(){ return P; }, sites:function(){ return sites; }, fighters:function(){ return fighters; }, missiles:function(){ return missiles; }, startMission:startMission, beginScramble:beginScramble, beginTakeoff:beginTakeoff, beginRefuel:beginRefuel, beginPenetrate:beginPenetrate, endMission:endMission, setStation:setStation, spawnFighter:spawnFighter, launchMissile:launchMissile, tryRelease:tryRelease, flash:function(){ startFlash(P.pos.clone().add(new THREE.Vector3(0,-60,1800)).setY(H(P.pos.x,P.pos.z+1800))); }, info:function(){ return renderer.info.render; }, ref:function(){ return { light:G.light, push:+(G.push||0).toFixed(2), c:G.inContact, fuel:Math.round(P.fuel), done:G.refDone, rel:V3.copy(P.pos).sub(G.tk).sub(CONTACT).toArray().map(function(v){return +v.toFixed(1);}), t:+G.t.toFixed(1), cam:camera.position.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}), dp:G.dPos.clone().sub(P.pos).toArray().map(function(v){return +v.toFixed(1);}) }; }, ts:function(n){ G.ts=n; }, camAt:function(x,y,z,lx,ly,lz){ G.paused=true; camera.position.set(x,y,z); camera.lookAt(lx,ly,lz); }, H:H, keys:keys, get crew(){ return crew; }, act:actPress, code:codeAnswer, get tanker(){ return G.tk; }, fly:function(){ return { pos:P.pos.toArray().map(Math.round), yaw:+P.yaw.toFixed(2), spd:Math.round(P.speed), hp:P.hp, fuel:Math.round(P.fuel), det:Math.round(G.det||0), wpi:G.wpi, phase:G.phase, st:G.station }; } };
 AF.doors = function(k){ if (bomber){ bomber.userData.doorK = -1; setDoors(bomber, k); } return 0; };
 })();
 </script>

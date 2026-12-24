@@ -94,9 +94,7 @@ function fireStep(dt) {
 }
 
 /* ---- AGM-28 Hound Dog: the B-52's own cruise missile, for clearing radars and missile sites out of the way ---- */
-function houndGeo() { var K = W.kit(), wht = 0xe4e7ea, gr = 0x8d959c; K.add(new THREE.CylinderGeometry(0.42, 0.36, 9.4, 10).rotateX(Math.PI / 2), wht, 0, 0, 0); K.add(new THREE.ConeGeometry(0.42, 3.4, 10).rotateX(-Math.PI / 2), wht, 0, 0, -6.4);
-  [1, -1].forEach(function (s) { var w = new THREE.BufferGeometry(); w.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.6, s * 1.9, 0, 4.3, 0, 0, 4.3], 3)); w.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); K.add(w, gr); var c = new THREE.BufferGeometry(); c.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, -5, s * 0.9, 0, -3.6, 0, 0, -3.6], 3)); c.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); K.add(c, gr); });
-  K.box(0.12, 1.9, 1.8, 0, 3.7, gr, 0, 0.2); K.add(new THREE.CylinderGeometry(0.42, 0.36, 4.4, 10).rotateX(Math.PI / 2), gr, 0, -1, 2.3); return K.mesh(); }
+function houndGeo() { return X.air().hound(); }
 function hangHounds(b) { if (!X.houndPos) return; b.userData.hounds = X.houndPos.map(function (q) { var h = houndGeo(); h.position.set(q[0], q[1], q[2]); b.add(h); return h; }); }
 function houndTarget() { var p = P(), best = null, bd = 13000; X.fwd(C); X.sites().forEach(function (s) { if (s.hd) return; A.copy(s.pos).sub(p.pos); var d = A.length(); if (d < 1200 || d > bd) return; A.y = 0; A.normalize(); B.copy(C).setY(0).normalize(); if (A.dot(B) < 0.5) return; bd = d; best = s; }); return best; }
 function hound() {

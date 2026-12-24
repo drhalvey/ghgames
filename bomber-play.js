@@ -143,7 +143,7 @@ function lens(dt, cam) {
   if (G.phase === "view") return; var p = P(), t = 62, sp = 0;
   if (p && G.phase === "pen" && G.station === 0 && !p.dead) { var agl = p.pos.y - Math.max(0, W.H(p.pos.x, p.pos.z)), k = clamp((p.speed - 90) / 90, 0, 1), l = clamp(1 - agl / 170, 0, 1); t = 60 + 11 * k * (0.4 + 0.6 * l) + (p.breakT > 0 ? 6 : 0); sp = k * l; if (!X.cockpit()) cam.rotateZ(p.roll * 0.2); }
   else if (p && G.phase === "takeoff") { t = 58 + clamp(p.speed / 80, 0, 1) * 10; if (p.ground && p.speed > 8 && !X.cockpit()) { cam.position.y += rnd(-1, 1) * p.speed * 0.0011; cam.position.x += rnd(-1, 1) * p.speed * 0.0008; } }
-  W.look.speed += (sp - W.look.speed) * Math.min(1, dt * 3); fov += (t - fov) * Math.min(1, dt * 2.5); if (Math.abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  W.look.speed += (sp * 0.5 - W.look.speed) * Math.min(1, dt * 3); fov += (t - fov) * Math.min(1, dt * 2.5); if (Math.abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); }
 }
 
 /* ================= home: the approach and landing ================= */

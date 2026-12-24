@@ -604,12 +604,15 @@ function sync(sc, cam) {
   cam.updateMatrixWorld(); U.fxCam.value.setFromMatrixPosition(cam.matrixWorld); U.fxRot.value.setFromMatrix4(cam.matrixWorld);
   U.fxOn.value = sc.fog && sc === cur.scene ? 1 : 0; if (sc.fog) { U.fxFog.value.copy(sc.fog.color); U.fxNF.value.set(sc.fog.near, sc.fog.far); }
 }
-var look = { speed: 0, hurt: 0 };
+var look = { speed: 0, hurt: 0 }, api = {};
+function overlay() { // the cockpit (bomber-cockpit.js) is drawn over the outside world, before the picture is finished
+  if (!api.over) return; var on = U.fxOn.value; U.fxOn.value = 0; renderer.autoClear = false; renderer.clearDepth(); api.over(renderer); renderer.autoClear = true; U.fxOn.value = on;
+}
 function render(sc, cam) {
   sync(sc, cam); partsDraw(cam); if (sc === cur.scene) shadowFollow();
   var rot = Math.floor(performance.now() / 8) % 97;
-  if (!post) { U.fxTM.value = 1; renderer.render(sc, cam); U.fxOn.value = 0; return; }
-  sizeRT(); U.fxTM.value = 0; renderer.setRenderTarget(post.rt); renderer.render(sc, cam);
+  if (!post) { U.fxTM.value = 1; renderer.render(sc, cam); overlay(); U.fxOn.value = 0; return; }
+  sizeRT(); U.fxTM.value = 0; renderer.setRenderTarget(post.rt); renderer.render(sc, cam); overlay();
   var i, M = post.mix.uniforms, tx = post.rt.texture, blm = tier < 2;
   if (blm) for (i = 0; i < 3; i++) { var B = post.b[i], w = B[0].width, h = B[0].height;
     if (!i) { post.bright.uniforms.t.value = tx; post.bright.uniforms.px.value.set(1 / PW, 1 / PH); pass(post.bright, B[0]); } else { post.blur.uniforms.t.value = post.b[i - 1][0].texture; post.blur.uniforms.px.value.set(0.5 / w, 0.5 / h); pass(post.blur, B[0]); }
@@ -635,6 +638,6 @@ function step(dt, cam) {
 
 return { wTex: wTex, geoJoin: geoJoin, kit: kit, TOD: TOD, THEMES: THEMES, cur: cur, look: look, setupSky: setupSky, clouds: clouds, cloudsFollow: cloudsFollow, partsReset: partsReset, puff: puff, partsStep: partsStep, parts: PARTS, explode: explode, flak: flak, boomLight: boomLight,
   H: H, meshH: meshH, vnoise: vnoise, riverX: riverX, wireX: function (z) { return riverX(z) - 330 + Math.sin(z * 0.0021 - 330) * 60; }, buildTerrain: buildTerrain, terrainUpdate: terrainUpdate, clear: function () { TER = null; PM = null; cur.focus = null; cur.hold = false; }, seed: function (s) { SEED = s; }, get ter() { return TER; },
-  countryside: countryside, sea: sea, groundMat: groundMat, treeGeo: treeGeo, treeMat: treeMat, setShadow: setShadow, adopt: adopt, focus: function (p, r) { cur.focus = p; if (r && r !== cur.shadowR) setShadow(r); }, render: render, renderInset: renderInset, step: step, perf: perf, info: function () { return { post: !!post, rs: rs, tier: tier, avg: avg }; } };
+  countryside: countryside, sea: sea, groundMat: groundMat, treeGeo: treeGeo, treeMat: treeMat, setShadow: setShadow, adopt: adopt, focus: function (p, r) { cur.focus = p; if (r && r !== cur.shadowR) setShadow(r); }, render: render, renderInset: renderInset, set over(f) { api.over = f; }, step: step, perf: perf, info: function () { return { post: !!post, rs: rs, tier: tier, avg: avg }; } };
 };
 })();

@@ -31,12 +31,7 @@ add("div", "keysTip", "");
 function show(id, on) { $(id).classList.toggle("hide", !on); }
 
 /* ---- anti-aircraft guns ---- */
-function gunPit(x, y, z) { // four 57 mm guns in a ring of earth
-  var K = W.kit(), i, b = new THREE.TorusGeometry(15, 2.4, 5, 18); b.rotateX(Math.PI / 2); K.add(b, 0x5f5a42, 0, 0.6, 0);
-  for (i = 0; i < 4; i++) { var a = i * TAU / 4 + 0.4, gx = Math.cos(a) * 9, gz = Math.sin(a) * 9; K.box(2.4, 1.3, 2.4, gx, gz, 0x4a5138, a); K.box(2.6, 1.6, 0.2, gx, gz - 1, 0x59613f, 0, 1.1);
-    var r = new THREE.CylinderGeometry(0.12, 0.2, 7, 6); r.translate(0, 3.5, 0); r.rotateX(-0.8); r.translate(gx, 1.9, gz); K.add(r, 0x2f332c); }
-  var m = K.mesh(); m.position.set(x, y, z); X.scene().add(m); W.adopt(m); return m;
-}
+function gunPit(x, y, z) { var m = X.GND.gunPit(x, y, z); X.scene().add(m); W.adopt(m); return m; } // six 57 mm guns in sandbagged pits: see bomber-ground.js
 function placeGuns() {
   guns = []; var R = G.route, n = Math.min(7, 2 + Math.floor(G.mi * 0.6)), i, spots = [];
   for (i = 0; i < n; i++) { var t = 0.3 + (i + Math.random() * 0.6) / n * 0.6, f = t * 3, k = Math.min(2, Math.floor(f)), u = f - k; spots.push([lerp(R[k].x, R[k + 1].x, u) + rnd(420, 1250) * (Math.random() < 0.5 ? -1 : 1), lerp(R[k].z, R[k + 1].z, u)]); }

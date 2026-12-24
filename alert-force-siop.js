@@ -341,11 +341,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 function total() { var t = 0, b = sv().best; PLANS.forEach(function (p) { t += b[p.id] || 0; }); return t; }
 function starsAll() { var t = 0, s = sv().stars; PLANS.forEach(function (p) { t += s[p.id] || 0; }); return t; }
 
-/* ======================= sound (tiny, own context) ======================= */
-var AC = null;
-function ac() { if (AF.S.mute) return null; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { return null; } return AC; }
-function tone(f, d, v, type, f2) { var a = ac(); if (!a) return; var o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = type || "square"; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v || 0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.02); }
-function noise(d, v, lp) { var a = ac(); if (!a) return; var n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0); for (var i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); f.type = "lowpass"; f.frequency.value = lp || 800; g.gain.value = v || 0.1; s.buffer = b; s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
+/* ======================= sound (played through the game's own mixer, bomber-sound.js) ======================= */
+function tone(f, d, v, type, f2) { var n = AF.snd; if (n.audio()) n.tone(0, d, f, f2 || f, (v || 0.04) * 1.4, type || "square", 5000); }
+function noise(d, v, lp) { var n = AF.snd; if (n.audio()) n.noiseShot(0, d, lp || 800, (v || 0.1) * 1.5, 0.5, "lowpass"); }
 function tick() { tone(1800 + Math.random() * 400, 0.025, 0.018, "square"); }
 function alarm() { tone(660, 0.18, 0.05, "square"); setTimeout(function () { tone(880, 0.18, 0.05, "square"); }, 200); }
 
@@ -672,12 +670,12 @@ function loop(now) {
 function scr(id) { ["wrPick", "wrBrief", "wrEnd", "wrPlay"].forEach(function (s) { $(s).classList.toggle("hide", s !== id); }); }
 function openRoom() {
   if (!R3) { try { build3D(); } catch (e) { console.error(e); } }
-  open = true; AF.G.noRender = true; $("wr").classList.remove("hide");
+  open = true; AF.G.noRender = true; AF.snd.war = true; $("wr").classList.remove("hide");
   newWar(null); paintSide(); paintStat(); drawPick(); scr("wrPick");
   lastT = performance.now(); cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop);
 }
 function closeRoom() {
-  open = false; cancelAnimationFrame(rafId); AF.G.noRender = false; $("wr").classList.add("hide"); hideNote(); W = null;
+  open = false; cancelAnimationFrame(rafId); AF.G.noRender = false; AF.snd.war = false; $("wr").classList.add("hide"); hideNote(); W = null;
 }
 function drawPick() {
   var s = sv(), h = "";
@@ -696,7 +694,7 @@ function brief(i) {
   scr("wrBrief"); tone(600, 0.08, 0.04, "triangle");
 }
 function startPlan() {
-  newWar(PLANS[cur]); ac();
+  newWar(PLANS[cur]); AF.snd.audio();
   $("wrPlan").textContent = W.plan.name; $("wrTty").innerHTML = ""; $("wrChoice").classList.add("hide"); hideNote();
   $("wrSpd").textContent = "1x"; setDefcon(5); paintStat();
   scr("wrPlay");

@@ -76,7 +76,7 @@ function step(dt) {
       if (d < 230 && !f.near) { f.near = true; p.shake = Math.max(p.shake, 0.35); }
       if (ahead > 25 || (d < 120 && f.mt > 1) || f.mt > 26 || (p.breakT > 0 && d < 1000 && on < 0.9)) { var over = ahead > -260; mode(f, "over"); if (over) call(who() + "He's overshot! " + (dodge > 0.4 ? "He couldn't turn with us!" : "He's out in front."), "g", "He's overshot!", 4); endPass(f, f.hits > 0); f.ms = Math.max(f.ms, (f.passes % 2) ? 0 : 1); }
     } else if (f.mode === "over") {                       // shoots past, pulls up hard and away
-      WANT.copy(F).addScaledVector(R, f.side * -0.75).normalize(); WANT.y = 0.42; WANT.normalize(); f.spd += (p.speed + 120 - f.spd) * dt; turn = 1.15; if (f.mt > 3.2) mode(f, "ext");
+      var past = f.mt > 1.7; WANT.copy(F).addScaledVector(R, f.side * (past ? -0.85 : -0.16)).normalize(); WANT.y = past ? 0.42 : 0.13; WANT.normalize(); f.spd += (p.speed + 150 - f.spd) * Math.min(1, dt * 2); turn = 1.15; if (f.mt > 4.2) mode(f, "ext");
     } else {                                              // extend: a wide turn out to the side and back round
       if (f.mt < 0.05) f.side = (f.pos.x - p.pos.x) * R.x + (f.pos.z - p.pos.z) * R.z > 0 ? 1 : -1;
       T.copy(p.pos).addScaledVector(R, f.side * 2300).addScaledVector(F, -1500); T.y += 420; WANT.copy(T).sub(f.pos).normalize(); f.spd += (235 - f.spd) * dt; if (f.mt > 5.5 && (ahead < -500 || f.mt > 12)) { mode(f, "vec"); if (Math.random() < 0.4) f.side *= -1; f.cd = Math.max(f.cd, rnd(1, 3)); }

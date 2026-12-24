@@ -829,13 +829,8 @@ function build3D() {
   // warm wall washers between the boards
   if (hi) [-5.9, 5.9].forEach(function (x) { var w = new THREE.PointLight(0xffc98a, 0.55, 8, 1.6); w.position.set(x * 1.0, 11.6, 1.6); sc.add(w); });
   var people = [];
-  [[-4.2, 3.2, 0x4a5d3a], [3.6, 3.4, 0x2f4a6e], [-0.4, 2.8, 0x4a5d3a]].forEach(function (o) {
-    var g = new THREE.Group(), skin = std(0xe0b48e), uni = std(o[2]);
-    var legs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.3), std(0x22262c)); legs.position.y = 0.45; g.add(legs);
-    var body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.38), uni); body.position.y = 1.3; g.add(body);
-    var head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skin); head.position.y = 1.95; g.add(head);
-    var cap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.5), uni); cap.position.y = 2.2; g.add(cap);
-    g.position.set(o[0], 0, o[1]); sc.add(g); people.push(g);
+  [[-4.2, 3.2, "army", 2.5, "back"], [3.6, 3.4, "airforce", -2.4, "desk"], [-0.4, 2.8, "army", 2.9, "back"], [-3.1, 3.5, "airforce", -2.2, "back"]].forEach(function (o, i) {
+    var g = BomberCrew.pose(BomberCrew.make({ kind: o[2], i: i }), o[4]); g.scale.setScalar(1.2); g.position.set(o[0], 0, o[1]); g.rotation.y = o[3]; g.userData.lod(hi); sc.add(g); people.push(g);
   });
   R3 = { rd: rd, sc: sc, cam: cam, tex: tex, lamps: lamps, people: people, red: red, t: 0 };
   R3.x = room;
@@ -867,7 +862,7 @@ function frame3D(dt) {
   var ty = 6.6 - dy;
   c.position.set(sway, ty + 0.4, d - 0.08); c.lookAt(sway * 0.3, ty, 0);
   roomTick(dt);
-  R3.people.forEach(function (p, i) { p.rotation.y = Math.sin(R3.t * 0.3 + i * 2) * 0.4; });
+  R3.people.forEach(function (p, i) { var u = p.userData; u.nod.rotation.set(Math.sin(R3.t * 0.5 + i) * 0.06, Math.sin(R3.t * 0.3 + i * 2) * 0.5, 0); u.chest.rotation.x = Math.sin(R3.t * 1.6 + i) * 0.012; });
   R3.bt = (R3.bt || 0) - dt; if (R3.bt <= 0) { R3.bt = R3.x.hi ? 0.033 : 0.06; drawBoard(); R3.tex.needsUpdate = true; }
   if (R3.x.mir) R3.x.mir.render(R3.rd, R3.sc, c);
   R3.rd.render(R3.sc, c);

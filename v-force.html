@@ -528,6 +528,7 @@ h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 4px;colo
 </div>
 
 <script src="vendor/three.min.js"></script>
+<script src="bomber-crew.js"></script>
 <script src="bomber-world.js"></script>
 <script src="bomber-play.js"></script>
 <script src="bomber-nature.js"></script>
@@ -955,22 +956,10 @@ function makeAtoll(){ return air().atoll(); }
 function makeSA2(){ return air().sa2(); }
 function makeFighter(){ return air().mig21(); }
 
-function makeCrewman(suit){
-  var g = new THREE.Group(), sm = suit ? lam(suit) : MAT.olive;
-  var torso = new THREE.Mesh(new THREE.BoxGeometry(0.52,0.62,0.3), sm); torso.position.y = 1.18; g.add(torso);
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8), MAT.skin); head.position.y = 1.66; g.add(head);
-  var cap = new THREE.Mesh(new THREE.SphereGeometry(0.19,10,6,0,TAU,0,Math.PI*0.55), lam(0x3b4a5a)); cap.position.y = 1.69; g.add(cap);
-  var limb = function(w,h,x,y,mat){ var p = new THREE.Group(); p.position.set(x,y,0); var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,w), mat); m.position.y = -h/2; p.add(m); g.add(p); return p; };
-  var legL = limb(0.2,0.86,-0.13,0.88,sm), legR = limb(0.2,0.86,0.13,0.88,sm);
-  var armL = limb(0.15,0.6,-0.34,1.46,sm), armR = limb(0.15,0.6,0.34,1.46,sm);
-  [legL,legR].forEach(function(l){ var b = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.12,0.32), MAT.rubber); b.position.set(0,-0.86,0.05); l.add(b); });
-  g.userData = { head:head, torso:torso, legL:legL, legR:legR, armL:armL, armR:armR, phase:0 };
-  return g;
-}
-function animCrew(c, spd, dt){
-  var u = c.userData; u.phase += dt*spd*1.6; var s = Math.sin(u.phase)*Math.min(1,spd/4)*0.9;
-  u.legL.rotation.x = s; u.legR.rotation.x = -s; u.armL.rotation.x = -s*0.9; u.armR.rotation.x = s*0.9;
-}
+/* ---------- the people: see bomber-crew.js ---------- */
+BomberCrew.quality(S.gfx > 0); BomberCrew.warm("raf");
+function makeCrewman(kind, suit){ return BomberCrew.make({ kind:kind || "raf", suit:suit }); }
+function animCrew(c, spd, dt){ BomberCrew.move(c, spd, dt); }
 
 // S-75 (SA-2) battery laid out the real way: six launchers in a ring of earth revetments around the
 // "Fan Song" guidance radar, with a "Spoon Rest" search radar to one side and tracks between them.
@@ -1258,10 +1247,10 @@ function beginScramble(){
   var hatch = bomber.userData.hatch.clone().applyQuaternion(bomber.quaternion).add(bomber.position); hatch.y = 0;
   G.hatch = hatch;
   ring = new THREE.Mesh(new THREE.TorusGeometry(3,0.35,6,24), new THREE.MeshBasicMaterial({ color:0xffcb3d })); ring.rotation.x = Math.PI/2; ring.position.copy(hatch).setY(0.4); scene.add(ring);
-  crew = makeCrewman(0x4a5a78); crew.position.set(-168,0,160); crew.rotation.y = Math.PI*0.5; scene.add(crew);
+  crew = makeCrewman(); crew.position.set(-168,0,160); crew.rotation.y = Math.PI*0.5; scene.add(crew);
   try { if (window.Gear) Gear.dress(crew, { forward:"z", head:crew.userData.head, torso:crew.userData.torso, height:1.8, feet:0 }); } catch(e){}
   others = [];
-  for (var i=0;i<12;i++){ var c = makeCrewman(0x4a5a78); c.position.set(-171+rnd(-3,3), 0, 163+rnd(-6,6)); scene.add(c);
+  for (var i=0;i<12;i++){ var c = makeCrewman(); c.position.set(-171+rnd(-3,3), 0, 163+rnd(-6,6)); scene.add(c);
     var b2 = pads[i%4]; var h2 = b2.userData.hatch.clone().add(V1.set(rnd(-0.6,0.6),0,rnd(-0.5,0.5))).applyQuaternion(b2.quaternion).add(b2.position); h2.y = 0;
     others.push({ c:c, to:h2, spd:rnd(6.0,7.4)*(i%4?1:1.12), delay:rnd(0,1.4), done:false, pad:i%4 }); }
   G.aboard = false; G.started = false; G.rs = 5; G.camYaw = Math.atan2(hatch.x-crew.position.x, hatch.z-crew.position.z);
@@ -1865,7 +1854,7 @@ function bailOut(msg){
 function spawnChute(p, crew){
   var g = new THREE.Group();
   var can = air().crewChute(crew); can.position.y = 8.6; g.add(can);
-  var man = makeCrewman(crew?null:0x6b6b6b); man.scale.setScalar(1.4); g.add(man);
+  var man = BomberCrew.pose(makeCrewman(crew?null:"pilot", crew?0:0x6b6b6b), "chute"); man.scale.setScalar(1.4); g.add(man);
   g.position.copy(p); scene.add(g); chutes.push({ g:g, t:0 });
 }
 

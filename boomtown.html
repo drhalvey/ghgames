@@ -127,8 +127,10 @@
 .setup label{display:block;font-weight:900;font-size:13px;color:var(--muted);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.04em}
 .setup .seg button small{display:block;font-size:11px;color:inherit;opacity:.8}
 .setup input[type=text]{font:900 16px var(--body);border-radius:10px;border:2px solid var(--line);background:#0b1430;color:#fff;padding:6px 9px;width:min(240px,100%)}
-.toks{display:flex;gap:6px;flex-wrap:wrap}
-.toks button{font-size:22px;width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);cursor:pointer}
+.toks{display:grid;gap:6px;grid-template-columns:repeat(5,minmax(0,1fr));max-width:440px}
+.toks button{font:900 11px var(--body);line-height:1.1;color:#fff;min-height:66px;padding:2px 1px 5px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:26px;overflow:hidden}
+.toks button img{width:100%;max-width:64px;aspect-ratio:1;object-fit:contain}
+.toks button small{font-size:10.5px;white-space:nowrap}
 .toks button.on{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
 .toks button:disabled{opacity:.3}
 .seat{display:flex;align-items:center;gap:8px;background:var(--panel2);border-radius:10px;padding:6px 8px;margin:4px 0;font-weight:900}
@@ -413,8 +415,12 @@ var BT = (function () {
     { id: "quokka", name: "Quokka", em: "🐹" },
     { id: "swan", name: "Black Swan", em: "🦢" },
     { id: "ute", name: "Ute", em: "🛻" },
-    { id: "surf", name: "Surfboard", em: "🏄" },
-    { id: "footy", name: "Footy", em: "🏉" }
+    { id: "surf", name: "Surfer", em: "🏄" },
+    { id: "footy", name: "Footy", em: "🏉" },
+    { id: "cocky", name: "Cockatoo", em: "🦜" },
+    { id: "numbat", name: "Numbat", em: "🐿️" },
+    { id: "dolphin", name: "Dolphin", em: "🐬" },
+    { id: "ferry", name: "River Ferry", em: "⛴️" }
   ];
   var COLS = ["#ff5d5d", "#4aa8ff", "#5fd36a", "#ffc93c", "#c58cff", "#ff8a3d"];
 
@@ -1662,6 +1668,7 @@ if (typeof module !== "undefined") module.exports = BT;
 
 </script>
 <script src="boomtown-town.js"></script>
+<script src="boomtown-tokens.js"></script>
 <script src="boomtown-world.js"></script>
 <script>
 /* ===================================================================
@@ -2591,8 +2598,13 @@ function bindSetup(box, o, rerender) {
     o[key] = v; A3.sfx("click"); rerender();
   });
 }
+// tokens nobody has yet, in a random order
+function freeToks(used) { return BT.TOKENS.map(t => t.id).filter(t => !used.includes(t)).map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(a => a[1]); }
+// the picker shows a little portrait of each piece, or its emoji until that is drawn
+function tokPic(t) { const u = BTTokens.pic(t.id); return (u ? "<img src='" + u + "' alt=''>" : t.em) + "<small>" + t.name.replace(/^(River|Black) /, "") + "</small>"; }
+function drawTokPics() { BTTokens.portraits(BT.COLS[0], id => { const t = BT.TOKENS.find(t => t.id === id); if (t) document.querySelectorAll(".toks button[data-t='" + id + "']").forEach(b => { b.innerHTML = tokPic(t); }); }); }
 function nameTokHtml(o, used) {
-  return "<label>Your name</label><input type='text' id='stName' maxlength='12' value='" + esc(o.name || defaultName()) + "'><label>Your token</label><div class='toks' id='stToks'>" + BT.TOKENS.map(t => "<button data-t='" + t.id + "' title='" + t.name + "' class='" + (o.tok === t.id ? "on" : "") + "'" + (used && used.includes(t.id) && o.tok !== t.id ? " disabled" : "") + ">" + t.em + "</button>").join("") + "</div>";
+  return "<label>Your name</label><input type='text' id='stName' maxlength='12' value='" + esc(o.name || defaultName()) + "'><label>Your token</label><div class='toks' id='stToks'>" + BT.TOKENS.map(t => "<button data-t='" + t.id + "' title='" + t.name + "' class='" + (o.tok === t.id ? "on" : "") + "'" + (used && used.includes(t.id) && o.tok !== t.id ? " disabled" : "") + ">" + tokPic(t) + "</button>").join("") + "</div>";
 }
 function defaultName() { let n = ""; try { n = (window.Leaderboard && Leaderboard.getName()) || localStorage.getItem("ghacct_user") || ""; } catch (e) {} return String(n || "Player").slice(0, 12); }
 function cleanName(n) { n = String(n || "").trim().slice(0, 12); if (!n) return "Player"; if (window.GHName && !GHName.ok(n)) return "Player"; return n; }
@@ -2609,14 +2621,14 @@ function openSetup(kind) {
     }
     h += setupHtml(o, {});
     if (kind === "local") h += "<label>Computer players are</label><div class='seg' data-key='ai'>" + [[1, "Easy"], [2, "Normal"], [3, "Hard"]].map(v => "<button data-v='" + v[0] + "' class='" + (o.ai === v[0] ? "on" : "") + "'>" + v[1] + "</button>").join("") + "</div>";
-    $("setupBox").innerHTML = h;
+    $("setupBox").innerHTML = h; if (kind === "solo") drawTokPics();
     bindSetup($("setupBox"), o, draw);
     if (kind === "solo") {
       $("stName").oninput = () => { o.name = $("stName").value; };
       $("setupBox").querySelectorAll("#stToks button").forEach(b => b.onclick = () => { o.tok = b.dataset.t; draw(); });
     } else {
       $("setupBox").querySelectorAll("input[data-k]").forEach(inp => inp.oninput = () => { seats[+inp.dataset.k].name = inp.value; });
-      $("setupBox").querySelectorAll("button[data-tk]").forEach(b => b.onclick = () => { const p = seats[+b.dataset.tk]; const used = seats.map(x => x.tok); let k = BT.TOKENS.findIndex(t => t.id === p.tok); for (let n = 0; n < 6; n++) { k = (k + 1) % 6; if (!used.includes(BT.TOKENS[k].id)) break; } p.tok = BT.TOKENS[k].id; draw(); });
+      $("setupBox").querySelectorAll("button[data-tk]").forEach(b => b.onclick = () => { const p = seats[+b.dataset.tk]; const used = seats.map(x => x.tok); let k = BT.TOKENS.findIndex(t => t.id === p.tok); for (let n = 0; n < BT.TOKENS.length; n++) { k = (k + 1) % BT.TOKENS.length; if (!used.includes(BT.TOKENS[k].id)) break; } p.tok = BT.TOKENS[k].id; draw(); });
       $("setupBox").querySelectorAll("button[data-kind]").forEach(b => b.onclick = () => { const p = seats[+b.dataset.kind]; p.kind = p.kind === "ai" ? "human" : "ai"; draw(); });
       $("setupBox").querySelectorAll("button[data-del]").forEach(b => b.onclick = () => { seats.splice(+b.dataset.del, 1); draw(); });
       const add = $("stAdd"); if (add) add.onclick = () => { const used = seats.map(x => x.tok); seats.push({ name: "Player " + (seats.length + 1), tok: BT.TOKENS.find(t => !used.includes(t.id)).id, kind: "human" }); draw(); };
@@ -2631,7 +2643,7 @@ $("bGo").onclick = () => {
   const o = S.setup; let players;
   if (setupKind === "solo") {
     o.name = cleanName(o.name || defaultName());
-    const others = BT.TOKENS.map(t => t.id).filter(t => t !== o.tok);
+    const others = freeToks([o.tok]);
     players = [{ name: o.name, tok: o.tok, kind: "human" }];
     for (let k = 0; k < o.foes; k++) players.push({ name: AI_NAMES[k], tok: others[k], kind: "ai", ai: o.ai });
   } else {
@@ -2728,7 +2740,7 @@ function openOnline(joinCode) {
   A3.sfx("click"); A3.hide("ovTitle"); A3.hide("ovOver"); A3.show("ovOnline"); onMsg("");
   ON.name = ON.name || S.setup.name || defaultName(); ON.tok = ON.tok || S.setup.tok;
   $("onName").value = ON.name;
-  const drawToks = () => { $("onToks").innerHTML = BT.TOKENS.map(t => "<button data-t='" + t.id + "' class='" + (ON.tok === t.id ? "on" : "") + "'>" + t.em + "</button>").join(""); $("onToks").querySelectorAll("button").forEach(b => b.onclick = () => { ON.tok = b.dataset.t; drawToks(); }); };
+  const drawToks = () => { $("onToks").innerHTML = BT.TOKENS.map(t => "<button data-t='" + t.id + "' title='" + t.name + "' class='" + (ON.tok === t.id ? "on" : "") + "'>" + tokPic(t) + "</button>").join(""); drawTokPics(); $("onToks").querySelectorAll("button").forEach(b => b.onclick = () => { ON.tok = b.dataset.t; drawToks(); }); };
   drawToks();
   const j = !!joinCode;
   $("onH").textContent = j ? "JOIN YOUR FRIEND" : "PLAY ONLINE";
@@ -2909,7 +2921,7 @@ function renderLobby() {
   $("lobGo").hidden = !ROOM.host; $("lobAddAI").hidden = !ROOM.host;
   $("lobGo").disabled = ROOM.seats.length < 2; $("lobAddAI").disabled = ROOM.seats.length >= 6;
 }
-$("lobAddAI").onclick = () => { const used = ROOM.seats.map(x => x.tok); ROOM.seats.push({ id: "", name: AI_NAMES[ROOM.seats.length % 6], tok: BT.TOKENS.find(t => !used.includes(t.id)).id, kind: "ai" }); broadcastLobby(); renderLobby(); A3.sfx("pop"); };
+$("lobAddAI").onclick = () => { const used = ROOM.seats.map(x => x.tok); ROOM.seats.push({ id: "", name: AI_NAMES[ROOM.seats.length % 6], tok: freeToks(used)[0], kind: "ai" }); broadcastLobby(); renderLobby(); A3.sfx("pop"); };
 function inviteText() { return "Come and play Boomtown with me on GH Games! Tap the link to join my game (room code " + ROOM.code + "): "; }
 function copyLink() {
   const url = inviteUrl(ROOM.code);

@@ -208,40 +208,14 @@ function create(ctx) {
   /* ===================================================================
      TOKENS
      =================================================================== */
-  function buildToken(id, col) {
-    const g = new THREE.Group(), body = new THREE.Group(), k = Kit();
-    const dark = "#1c1e26";
-    if (id === "roo") {
-      const f = "#c07a45", b = "#efc99a";
-      k.add(G_.ball(14), f, 0, 0.27, -0.01, 0.125, 0.18, 0.12, -0.2).add(G_.ball(14), b, 0, 0.25, 0.05, 0.085, 0.13, 0.085, -0.15).ball(f, 0, 0.5, 0.06, 0.075, 0.07, 0.08).ball(b, 0, 0.475, 0.135, 0.04, 0.034, 0.05).ball(dark, 0, 0.485, 0.18, 0.015);
-      for (const s of [-1, 1]) k.add(G_.ball(10), f, s * 0.045, 0.615, 0.03, 0.022, 0.075, 0.016, 0, 0, -s * 0.2).ball(dark, s * 0.045, 0.525, 0.115, 0.014).add(G_.ball(10), f, s * 0.1, 0.15, 0.0, 0.06, 0.1, 0.09).add(G_.ball(10), f, s * 0.1, 0.045, 0.09, 0.035, 0.028, 0.12).add(G_.cyl(8), f, s * 0.085, 0.33, 0.11, 0.018, 0.13, 0.018, 1.0);
-      k.add(G_.cyl(8, 0.35), f, 0, 0.12, -0.21, 0.04, 0.34, 0.04, 2.0);
-    } else if (id === "quokka") {
-      const f = "#a9713f", b = "#d9ac78";
-      k.ball(f, 0, 0.2, 0, 0.155, 0.17, 0.15).ball(b, 0, 0.18, 0.055, 0.11, 0.12, 0.11).ball(f, 0, 0.41, 0.03, 0.115, 0.1, 0.105).ball(b, 0, 0.375, 0.1, 0.06, 0.045, 0.05).ball(dark, 0, 0.405, 0.148, 0.018);
-      for (const s of [-1, 1]) k.ball(f, s * 0.085, 0.505, 0.0, 0.042).ball("#e9a48f", s * 0.085, 0.505, 0.025, 0.026).ball(dark, s * 0.05, 0.435, 0.12, 0.017).ball("#fff", s * 0.045, 0.442, 0.134, 0.006).ball(f, s * 0.12, 0.25, 0.09, 0.03, 0.055, 0.03).ball(f, s * 0.08, 0.04, 0.08, 0.05, 0.03, 0.09);
-      k.add(G_.tor(0.16, 6, 12, Math.PI), "#5a2f1c", 0, 0.365, 0.143, 0.032, 0.026, 0.03, 0, 0, Math.PI).add(G_.cyl(6, 0.4), f, 0, 0.08, -0.2, 0.024, 0.22, 0.024, 1.8);
-    } else if (id === "swan") {
-      const f = "#23252f";
-      k.ball(f, 0, 0.17, -0.03, 0.135, 0.105, 0.21).add(G_.ball(10), "#343745", 0.085, 0.2, -0.05, 0.05, 0.09, 0.17, 0, 0.1, 0.2).add(G_.ball(10), "#343745", -0.085, 0.2, -0.05, 0.05, 0.09, 0.17, 0, -0.1, -0.2).add(G_.cone(6), "#f4f4f4", 0, 0.23, -0.25, 0.05, 0.14, 0.04, -1.1);
-      const c = new THREE.CatmullRomCurve3([V(0, 0.19, 0.12), V(0, 0.32, 0.2), V(0, 0.46, 0.14), V(0, 0.57, 0.11), V(0, 0.58, 0.18)]); k.add(new THREE.TubeGeometry(c, 18, 0.034, 8).toNonIndexed(), f).ball(f, 0, 0.575, 0.18, 0.05, 0.045, 0.058).add(G_.cone(8), "#e2333a", 0, 0.56, 0.265, 0.024, 0.1, 0.02, Math.PI / 2).box("#fff", 0, 0.553, 0.29, 0.03, 0.012, 0.02);
-      for (const s of [-1, 1]) k.ball("#e2333a", s * 0.04, 0.59, 0.205, 0.012);
-    } else if (id === "ute") {
-      k.box(col, 0, 0.1, 0, 0.27, 0.11, 0.56).box(col, 0, 0.2, 0.05, 0.25, 0.13, 0.2).box("#bfe6ff", 0, 0.22, 0.152, 0.22, 0.09, 0.006, 0, -0.1).box("#bfe6ff", 0, 0.225, 0.05, 0.254, 0.075, 0.14).box("#3a4052", 0, 0.205, -0.17, 0.21, 0.012, 0.2).box("#dfe5ee", 0, 0.12, 0.29, 0.29, 0.05, 0.03).box("#c9d2de", 0, 0.33, -0.06, 0.24, 0.02, 0.02).box("#ffc93c", 0.05, 0.215, -0.18, 0.09, 0.07, 0.12).box("#b5813f", -0.06, 0.215, -0.17, 0.08, 0.05, 0.14);
-      for (const s of [-1, 1]) { k.ball("#fff6cf", s * 0.09, 0.165, 0.285, 0.026); k.box("#ff4a4a", s * 0.11, 0.14, -0.282, 0.04, 0.035, 0.008); for (const z of [-0.17, 0.18]) k.add(G_.cyl(16), dark, s * 0.135, 0.085, z, 0.085, 0.06, 0.085, 0, 0, Math.PI / 2).add(G_.cyl(10), "#dfe5ee", s * 0.148, 0.085, z, 0.04, 0.045, 0.04, 0, 0, Math.PI / 2); }
-    } else if (id === "surf") {
-      k.add(G_.ball(20), "#fffaf0", 0, 0.42, 0, 0.115, 0.38, 0.028).add(G_.ball(20), col, 0, 0.42, 0.004, 0.075, 0.375, 0.0285).add(G_.ball(20), "#fffaf0", 0, 0.42, 0.008, 0.03, 0.37, 0.0285).add(G_.ball(10), "#ffc93c", 0, 0.56, 0.02, 0.055, 0.055, 0.02).box(dark, 0, 0.1, -0.05, 0.014, 0.09, 0.07);
-      k.ball("#ecd9a4", 0, 0.03, 0, 0.17, 0.06, 0.15).ball("#ff8f6b", 0.13, 0.07, 0.07, 0.035);
-    } else {
-      k.add(G_.ball(20), "#d8342c", 0, 0.37, 0, 0.14, 0.235, 0.14); for (let j = -2; j <= 2; j++) k.box("#fff", 0, 0.4 + j * 0.034, 0.135 - Math.abs(j) * 0.006, 0.055, 0.01, 0.012); k.box("#fff", 0, 0.32, 0.133, 0.011, 0.17, 0.012);
-      k.add(G_.tor(0.03, 6, 24), "#fff", 0, 0.53, 0, 0.1, 0.1, 0.1, Math.PI / 2).add(G_.tor(0.03, 6, 24), "#fff", 0, 0.21, 0, 0.1, 0.1, 0.1, Math.PI / 2).add(G_.cyl(14, 0.7), "#ffc93c", 0, 0.08, 0, 0.1, 0.13, 0.1);
-    }
-    body.add(k.mesh(SHINY)); body.position.y = 0.055; g.add(body);
-    const base = Kit(); base.cyl(col, 0, 0, 0, 0.27, 0.055, 32, 0.92); g.add(base.mesh(SHINY));
+  function buildToken(id, col) { // the pieces themselves are modelled in boomtown-tokens.js
+    const g = new THREE.Group(), body = new THREE.Group(), fig = BTTokens.make(id, col), style = BTTokens.STYLE[fig.id];
+    fig.mesh.scale.setScalar(style.size || 1); body.add(fig.mesh); body.position.y = 0.055; g.add(body);
+    const base = new THREE.Mesh(new THREE.LatheGeometry([[0.0001, 0.055], [0.238, 0.055], [0.248, 0.052], [0.256, 0.043], [0.268, 0.012], [0.268, 0]].map(p => new THREE.Vector2(p[0], p[1])).reverse(), 36), new THREE.MeshStandardMaterial({ color: lin(col), roughness: 0.32, metalness: 0.08 })); base.castShadow = base.receiveShadow = true; g.add(base);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.024, 8, 36), new THREE.MeshStandardMaterial({ color: lin(col), emissive: lin(col), emissiveIntensity: 0.5, roughness: 0.3 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; g.add(ring);
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: GLOW, color: lin(col), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.012; g.add(halo);
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 4), new THREE.MeshStandardMaterial({ color: lin(col), emissive: lin(col), emissiveIntensity: 0.7 })); arrow.rotation.x = Math.PI; arrow.visible = false; g.add(arrow);
-    g.userData = { body, ring, halo, arrow, seed: Math.random() * 6 }; g.scale.setScalar(1.45); return g;
+    g.userData = { body, ring, halo, arrow, fig, style, seed: Math.random() * 6 }; g.scale.setScalar(1.45); return g;
   }
   const tokens = []; // per seat: { obj, pos (square shown), anim }
   function slotFor(G, s, sq) {
@@ -255,10 +229,10 @@ function create(ctx) {
   }
   function syncTokens(hard) {
     const G = getG(); if (!G) { tokens.forEach(t => scene.remove(t.obj)); tokens.length = 0; return; }
-    while (tokens.length > G.players.length) scene.remove(tokens.pop().obj);
+    while (tokens.length > G.players.length) { const t = tokens.pop(); scene.remove(t.obj); t.obj.userData.fig.dispose(); }
     G.players.forEach((p, s) => {
       let t = tokens[s];
-      if (!t || t.tok !== p.tok || t.col !== p.col) { if (t) scene.remove(t.obj); t = tokens[s] = { obj: buildToken(p.tok, p.col), tok: p.tok, col: p.col, pos: p.pos, anim: null, glide: null }; scene.add(t.obj); t.obj.position.copy(slotFor(G, s, p.pos)); t.obj.rotation.y = heading(p.pos); }
+      if (!t || t.tok !== p.tok || t.col !== p.col) { if (t) { scene.remove(t.obj); t.obj.userData.fig.dispose(); } t = tokens[s] = { obj: buildToken(p.tok, p.col), tok: p.tok, col: p.col, pos: p.pos, anim: null, glide: null }; scene.add(t.obj); t.obj.position.copy(slotFor(G, s, p.pos)); t.obj.rotation.y = heading(p.pos); }
       t.obj.visible = !p.out;
       if (hard) { t.pos = p.pos; t.anim = t.glide = null; t.obj.position.copy(slotFor(G, s, p.pos)); t.obj.rotation.y = heading(p.pos); }
       else if (!t.anim) { t.pos = p.pos; t.glide = slotFor(G, s, p.pos); }
@@ -270,31 +244,39 @@ function create(ctx) {
     if (e.ride) { t.anim.dur = 1.5 * fast; return t.anim.dur + 0.1; }
     return t.anim.jump ? 0.85 : steps * t.anim.per + 0.18;
   }
+  const TS = 1.45, st = {}, was = V(0, 0, 0); // st = what the piece is told about this moment
   function updateTokens(dt, T) {
-    const G = getG(); if (!G) return;
+    const G = getG(); if (!G) return; BTTokens.night(night);
     tokens.forEach((t, s) => {
-      const a = t.anim, o = t.obj, u = o.userData, on = s === G.turn && !G.over;
+      const a = t.anim, o = t.obj, u = o.userData, Y = u.style, p = G.players[s], on = s === G.turn && !G.over; if (!o.visible) return;
       u.ring.material.emissiveIntensity = on ? 1 + Math.sin(T * 5) * 0.5 : 0.35 + night * 0.4; u.halo.material.opacity += ((on ? 0.75 : 0) - u.halo.material.opacity) * Math.min(1, dt * 5);
       u.arrow.visible = on && !a; u.arrow.position.y = 0.95 + Math.sin(T * 4) * 0.06; u.arrow.rotation.y = T * 2;
-      if (!a) {
-        const b = Math.sin(T * 2.2 + u.seed); u.body.scale.set(1 - b * 0.012, 1 + b * 0.025, 1 - b * 0.012); u.body.position.y = 0.055; u.body.rotation.z = on ? Math.sin(T * 4) * 0.05 : 0;
-        if (t.happy > 0) { t.happy -= dt; u.body.position.y = 0.055 + Math.abs(Math.sin(t.happy * 9)) * 0.22; u.body.rotation.y = t.happy * 9; if (t.happy <= 0) u.body.rotation.y = 0; }
-        if (t.sad > 0) { t.sad -= dt; u.body.rotation.z = Math.sin(t.sad * 26) * 0.13; }
-        if (t.glide) { o.position.lerp(t.glide, 1 - Math.exp(-dt * 8)); if (o.position.distanceTo(t.glide) < 0.01) t.glide = null; }
-        return;
+      // squeeze up a little when several pieces share a square
+      const n = a ? 1 : G.players.reduce((c, q) => c + (!q.out && q.pos === p.pos ? 1 : 0), 0), want = TS * (p.pos === BT.JAIL && n > 1 ? 0.66 : n > 4 ? 0.66 : n > 1 ? 0.88 : 1); o.scale.setScalar(o.scale.x + (want - o.scale.x) * Math.min(1, dt * 6));
+      if (t.happy > 0) t.happy -= dt; if (t.sad > 0) t.sad -= dt; t.squash = Math.max(0, (t.squash || 0) - dt * 4.5);
+      st.mode = "idle"; st.v = st.k = 0; st.dist = 0; st.on = on; st.happy = a ? 0 : t.happy; st.sad = t.sad; st.jail = !a && p.jail > 0 && t.pos === BT.JAIL; st.win = G.over && s === G.winner; st.lose = G.over && !st.win; was.copy(o.position); let up = 0, air = 0;
+      if (!a) { if (t.glide) { o.position.lerp(t.glide, 1 - Math.exp(-dt * 8)); if (o.position.distanceTo(t.glide) < 0.01) t.glide = null; } }
+      else {
+        a.t += dt;
+        const spray = Y.spray ? "#dff6ff" : Y.dust, end = () => { t.anim = null; t.pos = a.to; t.glide = slotFor(G, s, a.to); o.position.y = 0; o.rotation.y = heading(a.to); t.squash = Y.glide || Y.air ? 0.4 : 1; puff(o.position, spray || "#e9dcc0", 5); };
+        if (a.ride) { // on the train: round the inside track
+          const v = Math.min(1, a.t / a.dur), from = spotIn(a.from, 0, 0.6), to = spotIn(a.to, 0, 0.6), k = smooth(v), n = ((a.to - a.from + 40) % 40) * k + a.from, q = spotIn(Math.floor(n) % 40, 0, 0), q2 = spotIn((Math.floor(n) + 1) % 40, 0, 0), p = q.lerp(q2, n % 1);
+          const w = Math.min(1, Math.min(v, 1 - v) * 6); o.position.copy(v < 0.5 ? from : to).lerp(p, w); o.position.y = 0.12 * w; o.rotation.y = heading(Math.floor(n) % 40, true); st.mode = "ride"; if (v >= 1) end();
+        } else if (a.jump) {
+          const v = Math.min(1, a.t / 0.75), from = a.p0 || (a.p0 = o.position.clone()), to = slotFor(G, s, a.to); o.position.lerpVectors(from, to, smooth(v)); o.position.y = Math.sin(v * Math.PI) * 2.6; o.rotation.y += dt * 12; st.mode = "jump"; st.v = v; if (v >= 1) end();
+        } else {
+          while (a.t >= a.per && a.k < a.steps) { a.t -= a.per; a.k++; if (a.k < a.steps) { ctx.onStep && ctx.onStep(a.k); if (spray) puff(o.position, spray, Y.glide ? 3 : 2); } }
+          if (a.k >= a.steps) end();
+          else { // one square: hoppers leave the board, drivers and boats keep to the outside edge, fliers stay up until the last square
+            const A = (a.from + a.k) % 40, B = (a.from + a.k + 1) % 40, last = a.k === a.steps - 1, v = a.t / a.per, lane = Y.glide ? 0.78 : 0.6, pa = a.k === 0 ? (a.p0 || (a.p0 = o.position.clone().setY(0))) : spotIn(A, 0, lane), pb = last ? slotFor(G, s, a.to) : spotIn(B, 0, lane);
+            o.position.lerpVectors(pa, pb, v); up = Math.sin(v * Math.PI); air = Y.air ? Y.air * Math.min(1, a.k === 0 ? smooth(v) : 1, last ? smooth(1 - v) : 1) : 0; const h = Y.beats ? Math.abs(Math.sin(v * Math.PI * Y.beats)) * Y.hop : up * Y.hop; o.position.y = h * 0.4; air += h * 0.6 / TS;
+            let d = heading(last ? A : B, true) - o.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; o.rotation.y += d * Math.min(1, dt * 14);
+            st.mode = "go"; st.v = v; st.k = a.k; st.per = a.per; st.dist = Math.hypot(o.position.x - was.x, o.position.z - was.z);
+          }
+        }
       }
-      a.t += dt; u.body.rotation.z = 0;
-      const end = () => { t.anim = null; t.pos = a.to; t.glide = slotFor(G, s, a.to); o.position.y = 0; o.rotation.y = heading(a.to); u.body.scale.set(1.12, 0.84, 1.12); puff(o.position, "#e9dcc0", 5); };
-      if (a.ride) { // on the train: round the inside track
-        const v = Math.min(1, a.t / a.dur), from = spotIn(a.from, 0, 0.6), to = spotIn(a.to, 0, 0.6), k = smooth(v), n = ((a.to - a.from + 40) % 40) * k + a.from, q = spotIn(Math.floor(n) % 40, 0, 0), q2 = spotIn((Math.floor(n) + 1) % 40, 0, 0), p = q.lerp(q2, n % 1);
-        const w = Math.min(1, Math.min(v, 1 - v) * 6); o.position.copy(v < 0.5 ? from : to).lerp(p, w); o.position.y = 0.12 * w; o.rotation.y = heading(Math.floor(n) % 40, true); if (v >= 1) end(); return;
-      }
-      if (a.jump) { const v = Math.min(1, a.t / 0.75), from = a.p0 || (a.p0 = o.position.clone()), to = slotFor(G, s, a.to); o.position.lerpVectors(from, to, smooth(v)); o.position.y = Math.sin(v * Math.PI) * 2.6; o.rotation.y += dt * 12; if (v >= 1) end(); return; }
-      if (a.t >= a.per) { a.t -= a.per; a.k++; if (a.k < a.steps) { ctx.onStep && ctx.onStep(a.k); puff(o.position, "#e9dcc0", 2); } }
-      if (a.k >= a.steps) { end(); return; }
-      const A = (a.from + a.k) % 40, B = (a.from + a.k + 1) % 40, v = a.t / a.per, pa = a.k === 0 ? (a.p0 || (a.p0 = o.position.clone().setY(0))) : spotIn(A, 0, 0.6), pb = spotIn(B, 0, 0.6);
-      o.position.lerpVectors(pa, pb, v); const up = Math.sin(v * Math.PI); o.position.y = up * 0.5; const st = 1 + up * 0.12; u.body.scale.set(2 - st, st, 2 - st);
-      let d = heading(B, true) - o.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; o.rotation.y += d * Math.min(1, dt * 14);
+      const q = Math.sin(t.squash * Math.PI) * 0.16; u.body.scale.set(1 + q, 1 - q, 1 + q); u.body.position.y += (0.055 + air - u.body.position.y) * Math.min(1, dt * 40);
+      u.fig.update(dt, T, st);
     });
   }
 

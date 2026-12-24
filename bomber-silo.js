@@ -443,7 +443,7 @@ function siteEnd(cam) { if (fov0 && cam.fov !== fov0) { cam.fov = fov0; cam.upda
 
 /* ---- the launch ---- */
 var TOPC = null, HORC = null, FOGC = null, INK = new THREE.Color(0x02040a), INK2 = new THREE.Color(0x16294a), WP = new THREE.Vector3(), DN = new THREE.Vector3();
-function liftOff(s) { var F = site.fl = { s: s, t: 0, v: 0, x: 0, z: 0, pitch: 0, st: 0, cam: "" }, u = s.ms.userData; u.plume.visible = true; F.x0 = s.g.position.x; var sk = W.cur.sky.material.uniforms; TOPC = sk.uTop.value.clone(); HORC = sk.uHor.value.clone(); FOGC = site.scene.fog.color.clone(); site.cam.shake = 1; for (var i = 0; i < 40; i++) o.puff(V.set(F.x0 + rnd(-1.6, 1.6), s.y + rnd(10, 27), rnd(-1.6, 1.6)), { color: 0xffffff, size: 0.6, grow: 0.6, life: 2.4, op: 0.9, g: 9, drag: 0.1, v: new THREE.Vector3(rnd(-2, 2), rnd(-2, 1), rnd(-2, 2)) }); return F; }
+function liftOff(s) { var F = site.fl = { s: s, t: 0, v: 0, x: 0, z: 0, pitch: 0, st: 0, cam: "" }, u = s.ms.userData; u.plume.visible = true; F.x0 = s.g.position.x; var sk = W.cur.sky.material.uniforms; TOPC = sk.fxTop.value.clone(); HORC = sk.fxHor.value.clone(); FOGC = site.scene.fog.color.clone(); site.cam.shake = 1; for (var i = 0; i < 40; i++) o.puff(V.set(F.x0 + rnd(-1.6, 1.6), s.y + rnd(10, 27), rnd(-1.6, 1.6)), { color: 0xffffff, size: 0.6, grow: 0.6, life: 2.4, op: 0.9, g: 9, drag: 0.1, v: new THREE.Vector3(rnd(-2, 2), rnd(-2, 1), rnd(-2, 2)) }); return F; }
 function flight(dt, cam, fx) { // fx: { staged(), roar } ; returns the flight state
   var F = site.fl, s = F.s, ms = s.ms, u = ms.userData, i, t = (F.t += dt), n = HI ? 1 : 0.5, go = Math.max(0, t - 2.4);
   s.armT = Math.min(1, s.armT + dt * 1.6); s.arms.forEach(function (a) { a.rotation.y = -s.armT * 1.9; });
@@ -458,7 +458,7 @@ function flight(dt, cam, fx) { // fx: { staged(), roar } ; returns the flight st
   if (F.st >= 1) { var q = t - F.stT; if (F.st === 1 && q > 1.1) { F.st = 2; u.plume2.visible = true; for (i = 0; i < 14; i++) o.puff(F.up.position, { color: 0xffc070, add: 1, hot: 2, size: 3, grow: 5, life: 0.5, op: 0.8, v: new THREE.Vector3(rnd(-16, 16), F.uv + rnd(-20, 0), rnd(-16, 16)) }); fx.second(); }
     F.uv += (F.st === 2 ? 26 : -4) * dt; F.up.position.addScaledVector(DN, -F.uv * dt); if (F.st === 2) plumeStep(u.plume2, 1.5, 2.3, 1.1); F.v -= 9 * dt; F.roll += dt * 0.16; ms.rotateX(-F.roll * dt * 3); ms.position.addScaledVector(DN, 14 * dt * Math.min(1, q)); }
   // the sky darkens as the missile climbs out of the air
-  var sk = W.cur.sky.material.uniforms; sk.uTop.value.copy(TOPC).lerp(INK, alt); sk.uHor.value.copy(HORC).lerp(INK2, alt * 0.8); site.scene.fog.color.copy(FOGC).lerp(INK2, alt * 0.55);
+  var sk = W.cur.sky.material.uniforms; sk.fxTop.value.copy(TOPC).lerp(INK, alt); sk.fxHor.value.copy(HORC).lerp(INK2, alt * 0.8); site.scene.fog.color.copy(FOGC).lerp(INK2, alt * 0.55);
   // tracking cameras
   var tgt = F.st ? F.up.position : WP, c = t < 4.6 ? "pad" : t < 9.4 ? "wide" : t < 14.2 ? "track" : t < 18.9 ? "side" : t < 24 ? "stage" : "far", fov = fov0 || 60, cut = c !== F.cam; if (cut) { F.cam = c; F.cT = t; } var ct = t - F.cT; site.flood[0].intensity = site.flood[1].intensity = W.cur.night ? 1 : 0.4;
   if (c === "pad") { C1.set(F.x0 + 25, 2.6 + ct * 0.5, 27); C2.set(F.x0, 9 + ct * 1.2 + y * 0.5, 0); }
@@ -471,7 +471,7 @@ function flight(dt, cam, fx) { // fx: { staged(), roar } ; returns the flight st
   return F;
 }
 /* ---- the end of Alert 3: far away, abstract, over the horizon ---- */
-function warView(cam) { if (fov0) { cam.fov = fov0; cam.updateProjectionMatrix(); } var x = site; if (x.fl) { var sk = W.cur.sky.material.uniforms; sk.uTop.value.copy(TOPC); sk.uHor.value.copy(HORC); x.scene.fog.color.copy(FOGC); x.fl.s.ms.visible = false; if (x.fl.up) x.fl.up.visible = false; } x.light.intensity = 0; site.blasts = []; W.focus(FO.set(0, 4, 30), 140); }
+function warView(cam) { if (fov0) { cam.fov = fov0; cam.updateProjectionMatrix(); } var x = site; if (x.fl) { var sk = W.cur.sky.material.uniforms; sk.fxTop.value.copy(TOPC); sk.fxHor.value.copy(HORC); x.scene.fog.color.copy(FOGC); x.fl.s.ms.visible = false; if (x.fl.up) x.fl.up.visible = false; } x.light.intensity = 0; site.blasts = []; W.focus(FO.set(0, 4, 30), 140); }
 function blast(bx, bz) {
   var g = new THREE.Group(); g.position.set(bx, 0, bz); site.scene.add(g); function sp(c, w, h, y, op) { var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow(), color: c, transparent: true, opacity: op, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.set(w, h, 1); s.position.y = y; g.add(s); return s; }
   site.blasts.push({ g: g, x: bx, z: bz, t: 0, flash: sp(0xfff4dc, 5200, 2600, 120, 1), dome: sp(0xff8a40, 3000, 1700, 60, 0.9), core: sp(0xffc890, 700, 700, 90, 1) });

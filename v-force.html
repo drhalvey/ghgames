@@ -1999,9 +1999,14 @@ function updatePen(dt){
     var predicted = P.pos.y + P.vel.y*1.5;
     if ((!real() || G.station!==0) && predicted < ah + 28 && climb < 0.6) climb = Math.max(climb, clamp((ah+40-predicted)/20, 0.3, 1.7));
     if (P.breakT > 0){ P.breakT -= dt; steer = P.breakDir; climb = Math.max(climb, 0.15); }
+    if (!real() || G.station!==0){ // steep country: start the climb early enough to clear the ridge ahead
+      var need = 0; for (var kr=1;kr<=9;kr++) need = Math.max(need, (groundAt(P.pos.x+P.vel.x*kr*1.2, P.pos.z+P.vel.z*kr*1.2)+(G.station!==0?34:22)-P.pos.y)/(kr*1.2*Math.max(60, P.speed)));
+      need = Math.atan(need)/((real()?10:13)*D2R); if (need > 0.85) climb = Math.max(climb, Math.min(2.1, need)); // not before it is needed: height is what the radars want
+    }
     var so = PLAY.steer({ steer:steer, climb:climb }, dt); fly(dt, so.steer, so.climb);
     var gy = groundAt(P.pos.x, P.pos.z), agl = P.pos.y - gy;
     if (P.pos.y + P.vel.y*2 < ah + 6 && G.station===0) { warnShow("PULL UP!", true); say("Pull up!", "pullup", 4000); }
+    if (G.station!==0 && agl < 16){ P.pos.y = gy+16; agl = 16; P.pitch = Math.max(P.pitch, 14*D2R); } // the co-pilot never flies her into a hill
     if (agl < 3){
       if ((real() && !m.safe) || P.hp <= 30){ P.pos.y = gy+3; explode(P.pos, true); return bailOut(real() ? "The bomber hit the ground. Luckily all five crew got out just in time." : "The bomber scraped the hills once too often. All five crew got out safely."); }
       damage(30, "ground"); P.pos.y = gy + 25; P.pitch = 12*D2R; radio("<b>Co-pilot:</b> We touched the ground! Pull up!", "r", "We touched the ground!");

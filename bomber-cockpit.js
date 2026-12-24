@@ -25,7 +25,7 @@ function tex(c) { var t = new THREE.CanvasTexture(c); t.anisotropy = HI ? 8 : 2;
    consoles; the Valiant had handwheels on curved arms and four throttles between the pilots. */
 var DECK = {
   b52: { cx: 0.54, c: [0.54, -0.1, 0.45], r: [1.42, 0.98, 1.72], n: 2.5, eng: 8, wall: 0x59605a, panel: "#5b625d", ink: "#d9dccb", coam: 0x151716, frame: 0x474d48, stick: "wheel", thr: "mid", lip: -0.166, us: 1, wipe: 1, rows: ["epr", "rpm", "egt", "ff"], plate: "B-52D",
-    win: [[[-13, -17], [20.5, -17], [19.5, 19], [-9, 21]], [[-51, -13], [-17, -17], [-13, 21], [-46, 20]], [[-92, -9], [-55, -12], [-50, 20], [-90, 18]], [[-7, 27], [17, 25], [15, 44], [-4, 46]], [[-42, 27], [-13, 28], [-10, 47], [-36, 46]]] },
+    win: [[[-13, -17], [20.5, -17], [19, 24], [-9, 25.5]], [[-51, -13], [-17, -17], [-13, 25.5], [-46, 23]], [[-92, -9], [-55, -12], [-50, 22], [-90, 19]], [[-7, 29.5], [17, 28], [14, 50], [-4, 52]], [[-42, 28], [-12, 30], [-9, 52], [-34, 51]]] },
   vulcan: { cx: 0.44, c: [0.44, -0.12, 0.4], r: [1.02, 0.8, 1.5], n: 2.9, eng: 4, wall: 0x2b2e30, panel: "#4d5357", ink: "#e4e6e2", coam: 0x101112, frame: 0x222426, stick: "stick", thr: "mid", lip: -0.16, wipe: 1, rows: ["rpm", "jpt", "oil"], plate: "VULCAN",
     win: [[[-44, -10], [10, -17], [11.5, 14.5], [-36, 16]], { mid: [[14.5, -17], [15, 14.5]] }, { round: [-78, 1, 12.5, 11] }] },
   victor: { cx: 0.5, c: [0.5, -0.15, 0.2], r: [1.36, 1.12, 1.95], n: 2.4, eng: 4, wall: 0x3b4144, panel: "#43484b", ink: "#e4e6e2", coam: 0x121314, frame: 0x363b3e, stick: "wheel", thr: "out", lip: -0.185, wipe: 1, rows: ["rpm", "jpt", "oil"], plate: "VICTOR",
@@ -125,7 +125,7 @@ var FACE = { // a0, a1: degrees clockwise from the top at the lowest and highest
 };
 var FK = Object.keys(FACE);
 function ang(f, v) { return (f.a0 + (f.a1 - f.a0) * clamp((v - f.lo) / (f.hi - f.lo), 0, 1)) * D; }
-function drawFaces(us) { // one picture holding every face: 4 across, 4 down (the last cells are the compass card and the blank)
+function drawFaces(us) { FACE.ralt.t2 = us ? "RADAR ALT" : "RADIO ALT"; // one picture holding every face: 4 across, 4 down (the last cells are the compass card and the blank)
   var c = HI ? 384 : 192, cv = canvas(c * 4, c * 4), x = cv.getContext("2d");
   x.fillStyle = "#0b0c0d"; x.fillRect(0, 0, cv.width, cv.height); x.textAlign = "center"; x.textBaseline = "middle";
   var font = function (s, w) { return (w || 700) + " " + Math.round(s) + "px 'Arial Narrow','Helvetica Neue',Arial,sans-serif"; }, ink = "#f1f0e6";
@@ -216,7 +216,7 @@ function stickGeo() { var k = Kit(), blk = 0x16171a, L = [[0.012, -0.21], [0.013
   k.cyl(0.0065, 0.0065, 0.012, 0xb32b20, -0.011, 0.04, 0.012, 0.5, 0, 0.3, 10); k.cyl(0.009, 0.009, 0.007, 0x6c7270, 0.007, 0.047, 0.004, 0.1); k.cyl(0.004, 0.0055, 0.012, 0x2c2e30, 0.007, 0.054, 0.004, 0.1); k.box(0.009, 0.034, 0.012, 0x3a3d3f, 0, 0.0, -0.03, 0.12); k.box(0.012, 0.02, 0.01, 0x8d9290, 0.02, 0.012, 0.004); k.cyl(0.02, 0.024, 0.03, 0x2a2d2f, 0, -0.215, 0);
   k.tube([V(0, -0.21, 0), V(0, -0.36, -0.02), V(0, -0.55, 0.02)], 0.0155, 0x4a4f50, 10, 10); return k.geo(); }
 function panelPlan(K) { // where every dial goes, in panel coordinates (x from the captain's eye, y up from the top edge of the panel)
-  var P = { x0: -0.62, y1: 0.02, dials: [], text: [], plates: [] }, m = K.cx, r = 0.05, i, j; P.w = 2 * (m - P.x0); P.h = 0.62;
+  var P = { x0: -0.62, y1: 0.0, dials: [], text: [], plates: [] }, m = K.cx, r = 0.05, i, j; P.w = 2 * (m - P.x0); P.h = 0.62;
   function d(k, x, y, r, n) { var o = { k: k, x: x, y: y, r: r, n: n }; P.dials.push(o); return o; }
   [0, 1].forEach(function (side) { var o = side ? 2 * m : 0, dx = 0.118; // six flight instruments in front of each pilot
     d("asi", o - dx, -0.075, r); d("ball", o, -0.073, r * 1.08); d("alt", o + dx, -0.075, r); d("ralt", o - dx, -0.196, r); d("hdg", o, -0.2, r * 1.08); d("vsi", o + dx, -0.196, r);
@@ -272,7 +272,7 @@ function build(type) {
   if (HI) { var rc = canvas(64, 64), rx = rc.getContext("2d"), gr = rx.createLinearGradient(0, 0, 50, 64); gr.addColorStop(0, "#777"); gr.addColorStop(0.34, "#2a2a2a"); gr.addColorStop(0.36, "#0a0a0a"); gr.addColorStop(1, "#000"); rx.fillStyle = gr; rx.fillRect(0, 0, 64, 64); st.shine = tex(rc); st.sMat = new THREE.MeshBasicMaterial({ map: st.shine, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.2 }); m = new THREE.Mesh(W.geoJoin(glass, null, true), st.sMat); m.renderOrder = 2; pg.add(m); }
   /* coaming: a padded shelf over the panel, raised in front of each pilot, with the warning lamps on top */
   var cw = 44, prof = [[-1.4, -0.09], [-1.12, -0.035], [-0.88, 0.0], [-0.74, 0.006], [-0.655, -0.001], [-0.64, -0.012], [-0.645, -0.028], [-0.7, -0.032]], cp = [], X0 = K.c[0] - K.r[0] * 0.99, X1 = K.c[0] + K.r[0] * 0.99;
-  function lipY(x) { var a = Math.min(Math.abs(x), Math.abs(x - 2 * K.cx)); return K.lip + 0.0 - 0.03 * Math.pow(clamp((a - 0.2) / 0.3, 0, 1), 2) * (Math.abs(x - K.cx) > K.cx + 0.2 ? 1.6 : 0.6); }
+  function lipY(x) { var a = Math.min(Math.abs(x), Math.abs(x - 2 * K.cx)); return K.lip + 0.0 - 0.03 * Math.pow(clamp((a - 0.2) / 0.3, 0, 1), 2) * (Math.abs(x - K.cx) > K.cx + 0.2 ? 0.8 : 0.6); }
   st.lipY = lipY; function cpt(i, j) { var x = lerp(X0, X1, i / cw); return [x, lipY(x) + prof[j][1], prof[j][0]]; }
   for (i = 0; i < cw; i++) for (var j = 0; j < prof.length - 1; j++) { var a = cpt(i, j), b = cpt(i + 1, j), c = cpt(i + 1, j + 1), d = cpt(i, j + 1); cp.push(a, d, c, a, c, b); }
   var cg = new THREE.BufferGeometry(), arr = []; cp.forEach(function (q) { arr.push(q[0], q[1], q[2]); }); cg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); cg.computeVertexNormals(); cg = smoothN(cg);
@@ -288,11 +288,11 @@ function build(type) {
     kk.L.forEach(function (q, i) { q = q.applyMatrix4(g); q.translate(at.x, at.y, at.z); k.L.push(q); k.C.push(kk.C[i]); }); });
   k.box(P.w + 0.5, 0.5, 0.02, 0x1b1d1e, K.cx, -0.86, -0.72); // the dark under the panel
   k.box(0.3, 0.05, 0.36, 0x33383a, K.cx, -0.625, -0.5, 0.35); // pedestal
-  k.box(0.285, 0.082, 0.05, 0x191b1c, K.cx, lipY(K.cx) + 0.034, -0.735); // the warning panel stands on the coaming between the pilots
+  k.box(0.285, 0.082, 0.05, 0x191b1c, K.cx, lipY(K.cx) + 0.044, -0.735); // the warning panel stands on the coaming between the pilots
   m = new THREE.Mesh(k.geo(), new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 12, specular: 0x1a1b1b })); m.castShadow = m.receiveShadow = HI; sc.add(m);
   /* warning lamps */
-  var lc = canvas(1024, 64), lx = lc.getContext("2d"); lx.fillStyle = "#fff"; lx.fillRect(0, 0, 1024, 64); lx.fillStyle = "#111"; lx.textAlign = "center"; lx.textBaseline = "middle"; lx.font = "800 24px 'Arial Narrow',Arial,sans-serif"; LAMPS.forEach(function (l, i) { l[0].split(" ").forEach(function (t, q, all) { lx.fillText(t, i * 128 + 64, all.length > 1 ? 20 + q * 27 : 34); }); lx.strokeStyle = "#000"; lx.lineWidth = 8; lx.strokeRect(i * 128, 0, 128, 64); });
-  var lp = [], ln = [], lu = [], lcv = [], ly0 = lipY(K.cx) + 0.034; for (i = 0; i < 8; i++) { var x0 = K.cx - 0.0975 + (i % 4) * 0.065, w2 = 0.0305, yy = ly0 + (i < 4 ? 0.0165 : -0.0165), h2 = 0.0145, zz = -0.7065; [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(function (q) { lp.push(x0 + q[0] * w2, yy + q[1] * h2, zz); ln.push(0, 0, 1); lu.push((i + 0.5 + q[0] * 0.5) / 8, 0.5 + q[1] * 0.5); lcv.push(0.1, 0.1, 0.1); }); }
+  var lc = canvas(1024, 64), lx = lc.getContext("2d"); lx.fillStyle = "#fff"; lx.fillRect(0, 0, 1024, 64); lx.fillStyle = "#111"; lx.textAlign = "center"; lx.textBaseline = "middle"; lx.font = "800 24px 'Arial Narrow',Arial,sans-serif"; LAMPS.forEach(function (l, i) { l[0].split(" ").forEach(function (t, q, all) { lx.font = "800 " + (t.length > 7 ? 19 : 23) + "px 'Arial Narrow',Arial,sans-serif"; lx.fillText(t, i * 128 + 64, all.length > 1 ? 20 + q * 27 : 34); }); lx.strokeStyle = "#000"; lx.lineWidth = 8; lx.strokeRect(i * 128, 0, 128, 64); });
+  var lp = [], ln = [], lu = [], lcv = [], ly0 = lipY(K.cx) + 0.044; for (i = 0; i < 8; i++) { var x0 = K.cx - 0.0975 + (i % 4) * 0.065, w2 = 0.0305, yy = ly0 + (i < 4 ? 0.0165 : -0.0165), h2 = 0.0145, zz = -0.7065; [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(function (q) { lp.push(x0 + q[0] * w2, yy + q[1] * h2, zz); ln.push(0, 0, 1); lu.push((i + 0.5 + q[0] * 0.5) / 8, 0.5 + q[1] * 0.5); lcv.push(0.1, 0.1, 0.1); }); }
   var lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute("normal", new THREE.Float32BufferAttribute(ln, 3)); lg.setAttribute("uv", new THREE.Float32BufferAttribute(lu, 2)); lg.setAttribute("color", new THREE.Float32BufferAttribute(lcv, 3)); st.lamps = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ map: tex(lc), vertexColors: true })); sc.add(st.lamps); st.lampS = "";
   /* the controls */
   var cm = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 48, specular: 0x4a4d4e }); st.yokes = [];
@@ -330,11 +330,11 @@ function buildGun() {
 
 /* the V-bomber's refuelling probe, seen over the nose (it lives in the outside world, so it can meet the basket) */
 var nose = null;
-function probe(b) { var u = b.userData.probe, sc = W.cur.scene; if (!u || !sc) return; if (!nose) { var k = Kit(), g; k.cyl(0.052, 0.085, 2.3, 0x9aa2a6, 0, 0, 1.45, -Math.PI / 2, 0, 0, 14); k.cyl(0.105, 0.075, 0.2, 0x767d80, 0, 0, 0.26, -Math.PI / 2, 0, 0, 16); k.cyl(0.05, 0.1, 0.2, 0xb8bdbd, 0, 0, 0.07, -Math.PI / 2, 0, 0, 16); k.cyl(0.13, 0.2, 0.7, 0x8b9396, 0, 0, 2.9, -Math.PI / 2, 0, 0, 16); nose = new THREE.Mesh(k.geo(), new THREE.MeshLambertMaterial({ vertexColors: true })); nose.visible = false; }
+function probe(b) { var u = b.userData.probe, sc = W.cur.scene; if (!u || !sc) return; if (!nose) { var k = Kit(), g; k.tube([V(0, 0, 0.3), V(0, 0, 1.3), V(0, -0.02, 2), V(0, -0.2, 2.7), V(0, -0.62, 3.3), V(0, -1.2, 3.7)], 0.07, 0x9aa2a6, 28, 14); k.cyl(0.105, 0.075, 0.2, 0x767d80, 0, 0, 0.26, -Math.PI / 2, 0, 0, 16); k.cyl(0.05, 0.1, 0.2, 0xb8bdbd, 0, 0, 0.07, -Math.PI / 2, 0, 0, 16); nose = new THREE.Mesh(k.geo(), new THREE.MeshLambertMaterial({ vertexColors: true })); nose.visible = false; }
   if (nose.parent !== sc) sc.add(nose); nose.position.copy(u).applyQuaternion(b.quaternion).add(b.position); nose.quaternion.copy(b.quaternion); }
 
 /* ================= every frame ================= */
-var cam = new THREE.PerspectiveCamera(62, 1.7, 0.03, 12), decks = {}, st = null, mode = "", on = false, head = { y: 0, p: 0, r: 0, x: 0, ey: 0, sy: 0, sp: 0 }, look = { on: false, id: 0, x: 0, y: 0, yaw: 0, pit: 0, t: 0 }, ctl = { x: 0, y: 0, thr: 0 }, sm = { vs: 0, ly: 0, g: 1, vp: 0, det: 0 }, tm = 0, lift = 0;
+var cam = new THREE.PerspectiveCamera(62, 1.7, 0.03, 12), decks = {}, st = null, mode = "", on = false, head = { y: 0, p: 0, r: 0, x: 0, ey: 0, sy: 0, sp: 0 }, look = { on: false, id: 0, x: 0, y: 0, yaw: 0, pit: 0, t: 0 }, ctl = { x: 0, y: 0, thr: 0 }, sm = { vs: 0, ly: 0, g: 1, vp: 0, det: 0, tk: 0 }, tm = 0, lift = 0;
 var val = { asi: 0, alt2: 0, alt3: 0, alt4: 0, vsi: 0, ralt: 0, mach: 0, fuel: 0, accel: 1, hr: 0, min: 0, hyd: 40, crs: 0 };
 function flying() { return G.phase === "takeoff" || G.phase === "refuel" || G.phase === "pen" || G.phase === "land"; }
 function want() { var p = X.plane(); if (!p || p.dead || !X.bomber() || !flying() || G.mode === "silo") return ""; if (G.phase === "pen" && G.station === 2) return X.tailGun ? "gun" : ""; if (G.station !== 0) return ""; return on || (G.phase === "pen" && G.curt && (G.curt.want || G.curt.k > 0.02)) ? "fly" : ""; }
@@ -364,7 +364,7 @@ function frame(dt, main) {
   /* head: looks into the turn, sinks when you pull, nods with bumps; drag the picture to look round */
   var s = X.stick(), cy = S.inv ? s.y : -s.y, k = Math.min(1, dt * 7); ctl.x += (clamp(p.breakT > 0 ? p.breakDir : s.x, -1, 1) - ctl.x) * k; ctl.y += (clamp(cy, -1, 1) - ctl.y) * k; ctl.thr += (p.thr - ctl.thr) * Math.min(1, dt * 4);
   if (!look.on) { look.t -= dt; if (look.t < 0) { look.yaw *= Math.max(0, 1 - dt * 3); look.pit *= Math.max(0, 1 - dt * 3); } }
-  var h = Math.min(1, dt * 2.6), port = main.aspect < 1, ref = G.phase === "refuel", tall = clamp((2.1 - main.aspect) / 1.6, 0, 1); head.y += (p.roll * 0.17 - head.y) * h; head.p += (-p.pitch * 0.1 + (ref && !st.K.us ? 0.02 : ref ? 0.12 : 0) - (G.phase === "land" ? 0.03 : 0) - cl * 0.16 - head.p) * h; head.r += (-p.roll * 0.14 - head.r) * h; head.x += (-p.roll * 0.05 - head.x) * h;
+  var h = Math.min(1, dt * 2.6), port = main.aspect < 1, ref = G.phase === "refuel", tall = clamp((2.1 - main.aspect) / 1.6, 0, 1); if (ref && G.tk) { T1.copy(G.tk).sub(p.pos); sm.tk = clamp((Math.atan2(T1.y - 2, Math.max(8, -T1.z)) - p.pitch) * 0.62, 0.06, 0.42); } head.y += (p.roll * 0.17 - head.y) * h; head.p += (-p.pitch * 0.1 + (ref && !st.K.us ? 0.02 : ref ? sm.tk : 0) - (G.phase === "land" ? 0.03 : 0) - cl * 0.16 - head.p) * h; head.r += (-p.roll * 0.14 - head.r) * h; head.x += (-p.roll * 0.05 - head.x) * h;
   var base = (port ? -0.2 : -0.13) - tall * 0.01; E1.set(base + head.p + look.pit + shakeN(tm, 0) * 0.0011 * rough, head.y + look.yaw + shakeN(tm, 3) * 0.0009 * rough, head.r + shakeN(tm, 6) * 0.0008 * rough); cam.quaternion.setFromEuler(E1);
   cam.position.set(head.x + shakeN(tm * 0.8, 5) * 0.0011 * rough, shakeN(tm * 0.9, 9) * 0.0013 * rough - clamp((sm.g - 1) * 0.02, -0.02, 0.03), -Math.abs(look.yaw) * 0.03 - cl * 0.06);
   var hv = 27 * D, fov = 2 * Math.atan(Math.tan(hv) / main.aspect) / D; fov = clamp(fov, 60, 86) + (p.breakT > 0 ? 3 : 0); cam.fov += (fov - cam.fov) * Math.min(1, dt * 4 + (Math.abs(fov - cam.fov) > 15 ? 1 : 0));

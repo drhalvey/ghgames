@@ -634,7 +634,7 @@ function step(dt, cam) {
 }
 
 return { wTex: wTex, geoJoin: geoJoin, kit: kit, TOD: TOD, THEMES: THEMES, cur: cur, look: look, setupSky: setupSky, clouds: clouds, cloudsFollow: cloudsFollow, partsReset: partsReset, puff: puff, partsStep: partsStep, parts: PARTS, explode: explode, flak: flak, boomLight: boomLight,
-  H: H, meshH: meshH, vnoise: vnoise, riverX: riverX, wireX: function (z) { return riverX(z) - 330 + Math.sin(z * 0.0021 - 330) * 60; }, buildTerrain: buildTerrain, terrainUpdate: terrainUpdate, clear: function () { TER = null; PM = null; cur.focus = null; cur.hold = false; }, seed: function (s) { SEED = s; }, get ter() { return TER; },
+  H: H, meshH: meshH, groundCol: function (c, y, ny, x, z) { return TER ? groundCol(c, y, ny, x, z) : c; }, vnoise: vnoise, riverX: riverX, wireX: function (z) { return riverX(z) - 330 + Math.sin(z * 0.0021 - 330) * 60; }, buildTerrain: buildTerrain, terrainUpdate: terrainUpdate, clear: function () { TER = null; PM = null; cur.focus = null; cur.hold = false; }, seed: function (s) { SEED = s; }, get ter() { return TER; },
   countryside: countryside, sea: sea, groundMat: groundMat, treeGeo: treeGeo, treeMat: treeMat, setShadow: setShadow, adopt: adopt, focus: function (p, r) { cur.focus = p; if (r && r !== cur.shadowR) setShadow(r); }, render: render, renderInset: renderInset, step: step, perf: perf, info: function () { return { post: !!post, rs: rs, tier: tier, avg: avg }; } };
 };
 })();

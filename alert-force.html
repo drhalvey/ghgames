@@ -1447,162 +1447,10 @@ function animCrew(c, spd, dt){
 
 // S-75 (SA-2) battery laid out the real way: six launchers in a ring of earth revetments around the
 // "Fan Song" guidance radar, with a "Spoon Rest" search radar to one side and tracks between them.
-function makeSamSite(){
-  var g = new THREE.Group(), L = [], earth = lam(0x7a6f55), track = lam(0x5d5646), ol = MAT.sam;
-  var pad = new THREE.Mesh(new THREE.CylinderGeometry(92,95,0.5,28), lam(0x6d6650)); pad.position.y = 0.15; g.add(pad);
-  // Fan Song: a van with a turning head carrying two trough aerials, one flat and one upright
-  var van = new THREE.Mesh(new THREE.BoxGeometry(3.2,2.8,7), MAT.van); van.position.set(0,2.0,0); g.add(van);
-  [[-1.2,-2.4],[1.2,-2.4],[-1.2,2.4],[1.2,2.4]].forEach(function(q){ var w = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.4,10), MAT.dark); w.rotation.z = Math.PI/2; w.position.set(q[0]*1.25,0.6,q[1]); g.add(w); });
-  var dish = new THREE.Group(); dish.position.set(0,3.6,0);
-  var hd = new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,1.6), MAT.van); hd.position.y = 0.8; dish.add(hd);
-  var hz = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,6.2,10,1,true,0,Math.PI), lam(0x69724f,{ side:THREE.DoubleSide })); hz.rotation.z = Math.PI/2; hz.rotation.y = Math.PI/2; hz.position.set(0,2.2,-0.9); dish.add(hz);
-  var vt = new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,5.4,10,1,true,0,Math.PI), lam(0x69724f,{ side:THREE.DoubleSide })); vt.rotation.y = Math.PI/2; vt.position.set(2.2,1.4,-0.9); dish.add(vt);
-  [[-1.6,0.6],[-0.6,0.5]].forEach(function(q){ var d = new THREE.Mesh(new THREE.SphereGeometry(0.7,10,6,0,TAU,0,Math.PI/2.6), lam(0x69724f,{ side:THREE.DoubleSide })); d.rotation.x = Math.PI/2; d.position.set(q[0],q[1]-0.4,-0.9); dish.add(d); });
-  g.add(dish);
-  // Spoon Rest: a mast of Yagi aerials on a truck
-  var sr = new THREE.Group(); sr.position.set(26,0,-18);
-  var srv = new THREE.Mesh(new THREE.BoxGeometry(2.6,2.4,6), MAT.van); srv.position.y = 1.8; sr.add(srv);
-  var mast = new THREE.Mesh(new THREE.BoxGeometry(0.25,9,0.25), MAT.grey); mast.position.y = 7.5; sr.add(mast);
-  for (var r=0;r<2;r++) for (var c=0;c<6;c++){ var boomY = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,3.4), MAT.grey); boomY.position.set(-3.5+c*1.4, 9+r*2.2, 0); sr.add(boomY);
-    for (var e=0;e<4;e++){ var el = new THREE.Mesh(new THREE.BoxGeometry(0.05,1.1,0.05), MAT.grey); el.position.set(-3.5+c*1.4, 9+r*2.2, -1.4+e*0.9); sr.add(el); } }
-  var srb = new THREE.Mesh(new THREE.BoxGeometry(8,0.12,0.12), MAT.grey); srb.position.y = 10.1; sr.add(srb);
-  g.add(sr);
-  var gens = new THREE.Mesh(new THREE.BoxGeometry(2.6,2.4,5), MAT.van); gens.position.set(-9,1.6,7); g.add(gens);
-  for (var i=0;i<6;i++){
-    var a = i*TAU/6+0.26, RD = 62, l = new THREE.Group(); l.position.set(Math.cos(a)*RD, 0, Math.sin(a)*RD); l.rotation.y = -a+Math.PI/2;
-    // earth revetment, open towards the middle
-    var berm = new THREE.Mesh(new THREE.TorusGeometry(11,2.0,5,18,Math.PI*1.5), earth); berm.rotation.x = -Math.PI/2; berm.rotation.z = Math.PI*0.75; berm.scale.z = 0.8; berm.position.y = 0.3; l.add(berm);
-    var tr = new THREE.Mesh(new THREE.BoxGeometry(4.5,0.12,RD-14), track); tr.position.set(0,0.46,(RD-14)/2+9); l.add(tr);
-    var base = new THREE.Mesh(new THREE.CylinderGeometry(1.9,2.2,0.9,12), ol); base.position.y = 0.85; l.add(base);
-    var yoke = new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,2.2), ol); yoke.position.set(0,1.7,1.2); l.add(yoke);
-    var rail = new THREE.Group(); rail.position.set(0,2.0,0.8); rail.rotation.x = 0.72; l.add(rail);
-    var rb = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.4,10.5), ol); rb.position.z = -1.2; rail.add(rb);
-    var blast = new THREE.Mesh(new THREE.BoxGeometry(2.2,1.8,0.12), ol); blast.position.set(0,0.3,4.3); blast.rotation.x = -0.5; rail.add(blast);
-    var ms = makeSA2(); ms.position.set(0,0.62,-1.6); rail.add(ms);
-    g.add(l); L.push({ g:l, rail:rail, ms:[ms], loaded:true });
-  }
-  g.userData = { dish:dish, launchers:L };
-  return g;
-}
-// P-35 "Bar Lock" style early-warning radar: a cabin that turns, with two big curved reflectors
-function makeRadar(){
-  var g = new THREE.Group(), refl = lam(0x8b9278,{ side:THREE.DoubleSide });
-  var mound = new THREE.Mesh(new THREE.CylinderGeometry(9,13,3,16), lam(0x7a6f55)); mound.position.y = 1.5; g.add(mound);
-  var hut = new THREE.Mesh(new THREE.BoxGeometry(9,3.4,6), MAT.van); hut.position.set(-18,1.7,4); g.add(hut);
-  var gen = new THREE.Mesh(new THREE.BoxGeometry(3,2.6,7), MAT.van); gen.position.set(-18,1.3,-8); g.add(gen);
-  var dish = new THREE.Group(); dish.position.set(0,3,0);
-  var cab = new THREE.Mesh(new THREE.BoxGeometry(4.6,3.4,3.4), MAT.van); cab.position.y = 1.7; dish.add(cab);
-  [[5.6,10,0.1,1],[10.4,10,-0.16,-1]].forEach(function(q){ // one reflector faces forward, the other back
-    var d = new THREE.Mesh(new THREE.CylinderGeometry(7.5,7.5,q[1],14,1,true,-0.3,0.6), refl); d.rotation.z = Math.PI/2; d.position.z = -6.2;
-    var holder = new THREE.Group(); holder.position.y = q[0]; holder.rotation.x = q[2]; if (q[3] < 0) holder.rotation.y = Math.PI; holder.add(d); dish.add(holder);
-    var feed = new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,3.4), MAT.grey); feed.position.set(0,-1.4,-0.6); holder.add(feed);
-  });
-  var ms = new THREE.Mesh(new THREE.BoxGeometry(0.5,8,0.5), MAT.grey); ms.position.y = 6.5; dish.add(ms);
-  g.add(dish); g.userData = { dish:dish };
-  return g;
-}
-function makeTarget(type){
-  var g = new THREE.Group(), K = kit(), i, j;
-  var conc = 0x9a9a94, roof = 0x6b7068, drab = 0x7b7a63, asph = 0x55575a, earth = 0x6c6a4e, dark = 0x1e2226, white = 0xe8e8e2, metal = 0x7d858c, olive = 0x56603f, rust = 0x7a5540, steel = 0x3a4046;
-  function box(w,h,d,x,z,c,ry,y0){ K.box(w,h,d,x,z,c==null?conc:c,ry,y0); }
-  function slab(w,d,x,z,c,ry){ K.add(new THREE.BoxGeometry(w,9,d), c==null?asph:c, x, -4.1, z, ry); } // deep slab, so uneven ground never shows a gap
-  function rot(dx,dz,ry){ var c = Math.cos(ry||0), s = Math.sin(ry||0); return [dx*c+dz*s, -dx*s+dz*c]; }
-  function hangar(x,z,ry,r,len){ r = r||14; len = len||40;
-    K.add(new THREE.CylinderGeometry(r,r,len,12,1,false,0,Math.PI), roof, x,0,z, ry,0,Math.PI/2);
-    for (var s=-1;s<=1;s+=2){ var o = rot(s*(len/2+0.2),0,ry); K.add(new THREE.BoxGeometry(0.5,r*0.62,r*1.3), dark, x+o[0], r*0.31, z+o[1], ry); } }
-  function dome(x,z,r,y0){ K.add(new THREE.SphereGeometry(r,12,8,0,TAU,0,Math.PI*0.62), white, x, (y0||0)+r*0.37, z); }
-  function mast(x,z,h,c){ K.add(new THREE.CylinderGeometry(0.3,1.1,h,4), c==null?metal:c, x, h/2, z); }
-  function tank(x,z,r,h,c){ K.cyl(r,r,h,x,z,c==null?white:c,12); K.cyl(r*0.2,r,r*0.25,x,z,c==null?white:c,12,h); }
-  function berm(w,h,d,x,z,ry){ var b = new THREE.CylinderGeometry(0.3,0.707,h,4,1); b.rotateY(Math.PI/4); b.scale(w,1,d); K.add(b, earth, x, h/2-0.3, z, ry); }
-  function truck(x,z,ry){ box(2.6,1.3,7,x,z,olive,ry,0.9); var o = rot(0,-2.4,ry); box(2.5,1.5,2.2,x+o[0],z+o[1],olive,ry,2.2); o = rot(0,1.2,ry); box(2.6,1.9,4.4,x+o[0],z+o[1],0x6a6e52,ry,2.2); }
-  function jet(x,z,ry,big){ var s = big?2.6:1, o; // parked aircraft
-    box(1.7*s,1.7*s,15*s,x,z,0xb4bac0,ry,1.4*s); o = rot(0,1.5*s,ry); box(11*s,0.3*s,3.6*s,x+o[0],z+o[1],0xa9b0b5,ry,1.9*s);
-    o = rot(0,6.6*s,ry); box(4.6*s,0.25*s,1.8*s,x+o[0],z+o[1],0xa9b0b5,ry,2.3*s); box(0.3*s,3*s,2.4*s,x+o[0],z+o[1],0xa9b0b5,ry,2.6*s); }
-  function tower(x,z){ box(20,7,16,x,z,drab); box(21,0.8,17,x,z,roof,0,7); box(7,20,7,x+4,z,conc); box(11,0.6,11,x+4,z,roof,0,20); box(9,3.6,9,x+4,z,0x22323e,0,20.6); box(11.5,0.7,11.5,x+4,z,roof,0,24.2); mast(x+4,z,31); }
-  if (type==="airfield"){
-    slab(60,760,0,0,0x6c6e70); slab(20,700,78,0,asph); slab(40,20,48,-330,asph); slab(40,20,48,330,asph); slab(120,330,148,0,0x626466);
-    for (i=-11;i<=11;i++) box(1.2,0.14,20,0,i*30,white,0,0.4);
-    for (i=-4;i<=4;i++) if (i){ box(3,0.14,30,i*6,-352,white,0,0.4); box(3,0.14,30,i*6,352,white,0,0.4); }
-    hangar(-80,-120,0); hangar(-80,-40,0); hangar(-80,40,0); slab(34,220,-44,-40,asph);
-    tower(-84,140);
-    for (i=0;i<8;i++) jet(118+(i%2)*56, -120+Math.floor(i/2)*78, Math.PI*0.5+(i%2?0.25:-0.25), false);
-    for (i=0;i<3;i++){ var rz = -250+i*70; slab(46,40,-110,rz+320,asph); berm(50,6,8,-110,rz+343,0); berm(8,6,44,-136,rz+320,0); berm(8,6,44,-84,rz+320,0); jet(-110,rz+318,0,false); }
-    for (i=0;i<3;i++) tank(-170,-250+i*26,9,8);
-    berm(34,5,8,-170,-275,0); berm(34,5,8,-170,-199,0); berm(8,5,84,-188,-237,0);
-    for (i=0;i<4;i++) truck(205+i*6,150,0.1);
-    box(9,3.4,6,-60,200,olive); mast(-52,204,22);
-    box(30,6,12,214,-150,drab); box(31,0.7,13,214,-150,roof,0,6);
-  } else if (type==="radar"){
-    slab(170,150,0,-15,0x77755c);
-    [[-40,-30,18],[40,-30,18],[0,40,22]].forEach(function(q){ K.cyl(q[2]*0.7,q[2]*0.78,q[2]*0.8,q[0],q[1],conc,12); K.cyl(q[2]*0.78,q[2]*0.78,0.8,q[0],q[1],roof,12,q[2]*0.8); dome(q[0],q[1],q[2],q[2]*0.8); });
-    box(50,8,20,0,-80,drab); box(52,0.8,22,0,-80,roof,0,8); box(14,5,10,-40,-80,conc); box(3,4,0.5,10,-69.8,dark);
-    box(12,5,24,70,-70,drab); box(13,0.7,25,70,-70,roof,0,5); K.cyl(1,1,9,76,-60,steel,8); K.cyl(1,1,9,76,-66,steel,8);
-    // lattice tower with relay dishes
-    box(3,40,3,60,60,metal); mast(60,60,54); box(7,0.5,7,60,60,metal,0,26); box(7,0.5,7,60,60,metal,0,38);
-    K.add(new THREE.CylinderGeometry(3.4,1,1.4,12), white, 60,30,63, 0, Math.PI/2); K.add(new THREE.CylinderGeometry(3.4,1,1.4,12), white, 57,34,60, Math.PI/2, Math.PI/2);
-    // big early-warning antenna: an open reflector on a cabin
-    box(9,5,9,-78,48,olive); box(1.4,10,1.4,-78,48,metal,0,5);
-    K.add(new THREE.CylinderGeometry(24,24,34,10,1,true,-0.42,0.84), 0x8b9278, -78, 17, 48-24+3, 0, 0, Math.PI/2);
-    box(0.5,0.5,12,-78,53,metal,0,16); box(30,0.6,0.6,-78,51,metal,0,8);
-    // height-finder
-    box(5,3,5,-70,-10,olive); K.add(new THREE.CylinderGeometry(9,9,4,8,1,true,-0.5,1.0), 0x8b9278, -70+6, 8, -10, 0, 0, 0);
-    for (i=0;i<3;i++) truck(20+i*7,15,0.2); box(9,3.4,6,-18,8,olive); box(3,2.6,7,-28,8,olive);
-    berm(170,4,7,0,64,0); berm(7,4,150,-88,-15,0);
-    mast(84,-20,30); mast(-84,-84,24);
-  } else if (type==="hq"){
-    slab(250,200,0,0,0x70705f);
-    var md = new THREE.SphereGeometry(1,16,7,0,TAU,0,Math.PI/2); md.scale(64,15,42); K.add(md, earth, 0,0.3,-4);
-    box(52,9,12,0,36,conc); box(56,1.2,14,0,36,0x8a8a84,0,9); box(9,6.4,0.8,-13,42.2,dark); box(9,6.4,0.8,13,42.2,dark); box(1.2,7.5,3,-19,43,conc); box(1.2,7.5,3,19,43,conc); box(1.2,7.5,3,0,43,conc);
-    slab(40,52,0,70,asph);
-    [-26,-9,9,26].forEach(function(x){ K.cyl(1.6,1.9,5,x,-6,conc,8,13.2); K.cyl(2.4,2.4,0.6,x,-6,roof,8,18.2); });
-    box(30,6,30,-80,50,drab); box(31,0.8,31,-80,50,roof,0,6); box(30,6,30,80,50,drab); box(31,0.8,31,80,50,roof,0,6); box(12,4,18,-80,12,conc);
-    K.cyl(10,11,7,0,-70,conc,12); dome(0,-70,14,7);
-    // aerial farm
-    for (i=0;i<5;i++){ var ax = 34+i*14; mast(ax,-62-(i%2)*12,30+(i%3)*5); box(8,0.3,0.3,ax,-62-(i%2)*12,metal,0,24); box(6,0.3,0.3,ax,-62-(i%2)*12,metal,0,27); }
-    box(3.4,38,3.4,-70,-60,metal); box(8,0.5,8,-70,-60,metal,0,30); mast(-70,-60,50);
-    K.add(new THREE.CylinderGeometry(3.2,1,1.4,12), white, -70,33,-57, 0, Math.PI/2); K.add(new THREE.CylinderGeometry(3.2,1,1.4,12), white, -67,26,-60, Math.PI/2, Math.PI/2);
-    for (i=0;i<5;i++) truck(-16+i*8,84,0.05); box(9,3.4,6,40,80,olive);
-    box(250,3,1.2,0,-100,conc); box(1.2,3,200,-125,0,conc); box(1.2,3,200,125,0,conc); box(100,3,1.2,-75,100,conc); box(100,3,1.2,75,100,conc);
-    box(5,7,5,-22,100,conc); box(5,7,5,22,100,conc); box(6,0.6,6,-22,100,roof,0,7); box(6,0.6,6,22,100,roof,0,7);
-  } else if (type==="pens"){
-    slab(330,70,0,-58,0x67696b); K.add(new THREE.BoxGeometry(250,9,130), 0x1a2e3c, 0,-4.5,100); slab(40,150,-146,95,0x67696b); slab(40,150,146,95,0x67696b);
-    box(216,17,72,0,0,conc); box(222,3.4,78,0,0,0x8b8b85,0,17);
-    for (i=-2;i<=2;i++){ box(30,11.5,1,i*42,36.3,dark,0,0.4); box(30,1.4,1.6,i*42,36.6,0x7e7e78,0,12); box(3.5,1.4,46,i*42+21,60,conc,0,0.2); }
-    box(3.5,1.4,46,-105,60,conc,0,0.2);
-    [[-42,74],[42,96]].forEach(function(q){ // submarines alongside
-      K.add(new THREE.CylinderGeometry(3.4,3.4,58,10), 0x23282d, q[0],0.6,q[1], 0, Math.PI/2); K.add(new THREE.ConeGeometry(3.4,12,10), 0x23282d, q[0],0.6,q[1]+35, 0, Math.PI/2); K.add(new THREE.SphereGeometry(3.4,10,6), 0x23282d, q[0],0.6,q[1]-29);
-      box(2.2,5.5,10,q[0],q[1]-8,0x23282d,0,3.2); box(0.3,4,0.3,q[0],q[1]-9,metal,0,8.7); });
-    // travelling crane on the quay
-    box(2,22,2,-124,60,rust); box(2,22,2,-124,84,rust); box(2,22,2,-108,60,rust); box(2,22,2,-108,84,rust); box(20,3,28,-116,72,rust,0,22); box(4,3,70,-116,96,rust,0,25); box(6,5,8,-116,66,drab,0,25);
-    box(20,30,20,-150,-36,drab); box(21,1,21,-150,-36,roof,0,30); K.cyl(1.6,2.2,44,-136,-50,0x8a6a5a,10);
-    box(70,12,26,60,-62,drab); box(72,1,28,60,-62,roof,0,12); box(40,9,22,-40,-64,drab); box(41,1,23,-40,-64,roof,0,9);
-    for (i=0;i<4;i++) tank(120+(i%2)*22,-74+Math.floor(i/2)*22,9,10);
-    for (i=0;i<4;i++) truck(-90+i*7,-44,0.1);
-    mast(150,-30,34); mast(-100,-80,26);
-  } else {
-    box(40,8,26,0,0,drab); box(42,1,28,0,0,roof,0,8); berm(54,6,8,0,-22,0); berm(54,6,8,0,22,0); box(4,3.2,0.6,18,13.3,dark); mast(-14,0,30);
-    for (j=0;j<6;j++){ var x = (j%3-1)*90, z = (j<3?-60:60), sz = j<3?-1:1;
-      K.cyl(14,14,9,x,z,conc,16,-7); K.cyl(9,9,0.8,x,z,0x4a4f47,14,2); slab(9,42,x,z-sz*32,asph);
-      box(5,0.5,18,x,z+sz*18,0x4a4f47,0,2); box(0.6,0.4,18,x-3,z+sz*18,steel,0,2.5); box(0.6,0.4,18,x+3,z+sz*18,steel,0,2.5); // the sliding lid and its rails
-      mast(x-12,z+sz*11,26); mast(x+12,z+sz*11,26);
-      box(6,3,5,x+17,z-sz*4,conc); berm(34,5,7,x,z+sz*34,0);
-      if (j===1||j===3){ K.cyl(1.4,1.4,22,x,z,0xdfe2dc,10,2.8); K.add(new THREE.ConeGeometry(1.4,5,10), 0x4f5a48, x,27.3,z); box(3,25,3,x+4.5,z,rust,0,2); box(5,0.5,3,x+2,z,rust,0,20); box(5,0.5,3,x+2,z,rust,0,12); }
-    }
-    slab(240,9,0,-18,asph); slab(240,9,0,18,asph); slab(9,36,-125,0,asph);
-    for (i=0;i<3;i++) tank(150,-20+i*20,7,7); berm(8,5,70,164,0,0);
-    for (i=0;i<3;i++) truck(-150,-14+i*10,Math.PI/2);
-  }
-  var body = K.mesh(); g.add(body);
-  if (W.ter){ // stand the whole site on a levelled earth platform, so rising ground never buries it
-    var E = type==="airfield" ? [240,400] : type==="radar" ? [105,105] : type==="hq" ? [135,112] : type==="pens" ? [180,185] : [185,112];
-    var bx = W.ter.tgt.x, bz = W.ter.tgt.z, base = H(bx,bz), lift = 0;
-    for (var ex=-E[0]; ex<=E[0]; ex+=40) for (var ez=-E[1]; ez<=E[1]; ez+=40) lift = Math.max(lift, meshH(bx+ex,bz+ez)-base);
-    if (lift > 0.3){ lift += 0.5; body.position.y = lift;
-      var ph = lift+40, pg = new THREE.CylinderGeometry(0.707*0.86,0.707,ph,4,1); pg.rotateY(Math.PI/4); pg.scale((E[0]*2+30)/0.86,1,(E[1]*2+30)/0.86);
-      var plat = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ color:W.ter.cols.lowB.clone().lerp(W.ter.cols.rock,0.35) })); plat.position.y = lift-0.6-ph/2; g.add(plat); }
-  }
-  return g;
-}
+// (x, z) say where it will stand, so it can sit properly on the hillside. All three are built in bomber-ground.js
+function makeSamSite(x, z){ return GND.makeSamSite(x, z); }
+function makeRadar(x, z){ return GND.makeRadar(x, z); }
+function makeTarget(type){ return GND.makeTarget(type); }
 function makeBeacon(color, h){
   var g = new THREE.Group();
   var m = new THREE.MeshBasicMaterial({ color:color, transparent:true, opacity:0.28, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide });
@@ -1614,7 +1462,7 @@ function makeBeacon(color, h){
 
 /* ================= world, weather, smoke and picture engine: see bomber-world.js ================= */
 var W = BomberWorld({ renderer:renderer, gfx:S.gfx, touch:TOUCH, glowTex:glowTex, thunder:function(d){ setTimeout(function(){ if (!G.paused && G.phase!=="menu") rumble(5, clamp(1500/d,0.12,0.5)); }, Math.min(9000, d*1.4)); } });
-var GND = BomberGround({ W:W, gfx:S.gfx, british:false });
+var GND = BomberGround({ W:W, gfx:S.gfx, british:false, G:function(){ return G; }, sa2:function(){ return makeSA2(); } });
 var wTex = W.wTex, geoJoin = W.geoJoin, kit = W.kit, TOD = W.TOD, H = W.H, meshH = W.meshH, puff = W.puff, partsStep = W.partsStep, partsReset = W.partsReset, explode = W.explode, clouds = W.clouds, cloudsFollow = W.cloudsFollow, terrainUpdate = W.terrainUpdate;
 var sky = null, sunLight = null, hemi = null, hemiI = 0.6;
 function setupSky(sc, tod, wx){ var r = W.setupSky(sc, tod, wx); sky = r.sky; hemi = r.hemi; sunLight = r.sun; hemiI = r.hemiI; }
@@ -2338,7 +2186,7 @@ function beginPenetrate(){
   function place(type, t){
     var p = along(t), side = Math.random()<0.5?-1:1, off = rnd(1300,3600)*side;
     var x = p.x + off, z = p.z + rnd(-500,500); var y = Math.max(H(x,z), 2);
-    var obj = type==="sam" ? makeSamSite() : makeRadar(); obj.position.set(x,y,z); scene.add(obj);
+    var obj = type==="sam" ? makeSamSite(x,z) : makeRadar(x,z); obj.position.set(x,y,z); scene.add(obj);
     sites.push({ type:type, obj:obj, pos:new THREE.Vector3(x, y+12, z), range: type==="sam" ? (real()?12000:10500) : 16000, lock:0, reload: rnd(2,6), sees:false, seenT:0 });
   }
   for (var i=0;i<m.radars;i++) place("radar", (i+0.5)/m.radars*0.95);
@@ -4094,7 +3942,7 @@ function updateMenu(dt){
 var last = performance.now();
 
 /* the extra flying and fighting shared by both bomber games (bomber-play.js) */
-var PLAY = BomberPlay({ W:W, G:G, S:S, $:$, touch:TOUCH, special:SPECIAL, british:false, real:real,
+var PLAY = BomberPlay({ W:W, GND:GND, G:G, S:S, $:$, touch:TOUCH, special:SPECIAL, british:false, real:real,
   plane:function(){ return P; }, scene:function(fresh){ if (fresh){ freshScene(); camInit = false; turnK = 1; } return scene; }, bomber:function(){ return bomber; }, stick:stick, throttle:thrInput,
   missiles:function(){ return missiles; }, sites:function(){ return sites; }, fwd:fwd, radio:radio, banner:banner, objective:objective, beep:beep, burst:burst, boom:boom, sfx:function(n,v,r){ sfxPlay(n, { vol:v, rate:r }); },
   damage:damage, cockpit:function(){ return ckp.vis; }, tip:function(){ return [28.2,1.4,13]; }, tailZ:function(){ return 20; }, gh:function(){ return B52H; }, houndPos:[[5.2,-0.95,-6],[-5.2,-0.95,-6]],

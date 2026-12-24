@@ -601,6 +601,7 @@ h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 4px;colo
 <script src="vendor/three.min.js"></script>
 <script src="bomber-world.js"></script>
 <script src="bomber-play.js"></script>
+<script src="bomber-ground.js"></script>
 <script src="gear.js"></script>
 <script src="leaderboard.js"></script>
 <script>
@@ -1613,112 +1614,14 @@ function makeBeacon(color, h){
 
 /* ================= world, weather, smoke and picture engine: see bomber-world.js ================= */
 var W = BomberWorld({ renderer:renderer, gfx:S.gfx, touch:TOUCH, glowTex:glowTex, thunder:function(d){ setTimeout(function(){ if (!G.paused && G.phase!=="menu") rumble(5, clamp(1500/d,0.12,0.5)); }, Math.min(9000, d*1.4)); } });
+var GND = BomberGround({ W:W, gfx:S.gfx, british:false });
 var wTex = W.wTex, geoJoin = W.geoJoin, kit = W.kit, TOD = W.TOD, H = W.H, meshH = W.meshH, puff = W.puff, partsStep = W.partsStep, partsReset = W.partsReset, explode = W.explode, clouds = W.clouds, cloudsFollow = W.cloudsFollow, terrainUpdate = W.terrainUpdate;
 var sky = null, sunLight = null, hemi = null, hemiI = 0.6;
 function setupSky(sc, tod, wx){ var r = W.setupSky(sc, tod, wx); sky = r.sky; hemi = r.hemi; sunLight = r.sun; hemiI = r.hemiI; }
 
 /* ---- airfield ---- */
 function flatQuad(w,d,x,y,z,ry,tile){ var g = new THREE.PlaneGeometry(w,d), uv = g.attributes.uv; for (var i=0;i<uv.count;i++) uv.setXY(i, uv.getX(i)*w/tile, uv.getY(i)*d/tile); g.rotateX(-Math.PI/2); if (ry) g.rotateY(ry); g.translate(x,y,z); return g; }
-function buildAirfield(sc, tod){
-  var night = tod==="night", i, z, s;
-  W.countryside(sc, { key:"us", grid:1, cols:["#8d8a4e","#a3995a","#6f7f42","#7d8a4a","#b0a064","#75673f","#5f7340"], hedge:"#4b5a30", tint:night?0x8f9ab0:0xffffff, grass:night?0x4a5640:0x66783f, x:-300, z:-1350, w:1500, d:4700, fir:1, tree:0x2a4322 });
-  // ---- pavement: one mesh ----
-  var slabT = wTex("slab",128,128,function(x,w,h){ x.fillStyle = "#dcdcd6"; x.fillRect(0,0,w,h);
-    for (var k=0;k<900;k++){ var v = 190+Math.random()*60|0; x.fillStyle = "rgba("+v+","+v+","+v+",.5)"; x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*2, 1+Math.random()*2); }
-    x.fillStyle = "rgba(60,60,58,.55)"; x.fillRect(0,0,w,1.5); x.fillRect(0,0,1.5,h); }, true);
-  var PV = [], PC = [], conc = 0x9a9a92, asph = 0x4b4d50, HD = -Math.PI*0.72, hx = Math.sin(Math.PI*0.72), hz = -Math.cos(Math.PI*0.72); // HD: the way the alert bombers face
-  function pave(w,d,x,z,c,ry,y){ PV.push(flatQuad(w,d,x,y||0.2,z,ry,15)); PC.push(c==null?conc:c); }
-  pave(60,3400,0,-1400);                                                   // the runway (same place and size as always)
-  pave(12,3400,-36,-1400,asph); pave(12,3400,36,-1400,asph);               // shoulders
-  pave(84,160,0,380,asph); pave(84,160,0,-3180,asph);                      // overruns
-  pave(28,3080,-150,-1575,0x8d8d86);                                       // parallel taxiway
-  pave(28,435,-150,42.5,0x8d8d86);                                         // stem of the alert "Christmas tree"
-  pave(108,30,-84,230,0x8d8d86); pave(108,26,-84,-1400,0x8d8d86); pave(108,26,-84,-3085,0x8d8d86);   // links to the runway
-  [[40,123,13.5,64],[140,209,-29.5,70],[-60,123,13.5,64],[-160,123,13.5,64]].forEach(function(q){ pave(q[3],q[1],-200+hx*q[2],q[0]+hz*q[2],0x93938c,HD,0.21); });   // angled alert stubs
-  pave(84,10,-342,60,asph); pave(72,52,-402,44,asph);                      // crew road and the yard round the alert building
-  pave(120,330,-505,-220); pave(295,20,-297.5,-375,0x8d8d86);              // hangar apron and its taxiway
-  pave(8,470,-455,35,asph); pave(250,8,-580,-40,asph);                     // base roads
-  var pm = new THREE.Mesh(geoJoin(PV, PC, true), new THREE.MeshLambertMaterial({ vertexColors:true, map:slabT, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 })); sc.add(pm);
-  // ---- paint: one instanced mesh ----
-  var paint = [], white = 0xe8e8e0, yel = 0xe0b020;
-  function line(w,d,x,z,c,ry){ paint.push([w,d,x,z,c==null?white:c,ry||0]); }
-  for (z=215; z>-3020; z-=60) line(0.9,36,0,z);
-  line(0.9,3400,-28.5,-1400); line(0.9,3400,28.5,-1400);
-  [1,-1].forEach(function(e){ var z0 = e>0 ? 300 : -3100;   // e: +1 the end we start from, -1 the far end
-    for (i=0;i<4;i++){ line(3.4,40,4.6+i*6.4,z0-e*26); line(3.4,40,-4.6-i*6.4,z0-e*26); }                     // threshold "piano keys"
-    [150,450,600,750].forEach(function(d){ for (i=0;i<3;i++){ if (d>500 && i>1) continue; line(1.8,23,9+i*3.2,z0-e*d); line(1.8,23,-9-i*3.2,z0-e*d); } });   // touchdown zone
-    line(6,46,12,z0-e*300); line(6,46,-12,z0-e*300);         // aiming point
-    for (i=0;i<4;i++){ line(1.2,44,12+i*7,z0+e*(40+i*24),yel,e*0.7); line(1.2,44,-12-i*7,z0+e*(40+i*24),yel,-e*0.7); }   // overrun chevrons
-  });
-  line(0.5,3080,-150,-1575,yel); line(0.5,435,-150,42.5,yel); line(108,0.5,-84,230,yel); line(108,0.5,-84,-1400,yel); line(108,0.5,-84,-3085,yel); line(0.6,28,-38,230,yel); line(0.6,24,-38,-1400,yel);
-  [[40,-48,66],[140,-134,66],[-60,-48,66],[-160,-48,66]].forEach(function(q){ var m = (q[1]+q[2])/2; line(0.5,q[2]-q[1],-200+hx*m,q[0]+hz*m,yel,HD); });
-  var pim = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2), new THREE.MeshLambertMaterial({ color:0xffffff, polygonOffset:true, polygonOffsetFactor:-5, polygonOffsetUnits:-5 }), paint.length);
-  var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(1,1,1), pv = new THREE.Vector3(), up = new THREE.Vector3(0,1,0), col = new THREE.Color();
-  paint.forEach(function(p, k){ q.setFromAxisAngle(up, p[5]); pv.set(p[2],0.25,p[3]); sv.set(p[0],1,p[1]); m4.compose(pv,q,sv); pim.setMatrixAt(k, m4); pim.setColorAt(k, col.set(p[4])); });
-  pim.frustumCulled = false; sc.add(pim);
-  // runway numbers and tyre rubber
-  var decal = function(tex, w, d, x, z, ry){ var m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshLambertMaterial({ map:tex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-6 })); m.rotation.set(-Math.PI/2, 0, ry||0); m.position.set(x,0.27,z); sc.add(m); return m; };
-  var numT = function(t){ return wTex("rw"+t,128,128,function(x){ x.fillStyle = "#e8e8e0"; x.font = "bold 118px Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.save(); x.translate(64,68); x.scale(0.62,1); x.fillText(t,0,0); x.restore(); }); };
-  decal(numT("36"), 30, 26, 0, 240, 0); decal(numT("18"), 30, 26, 0, -3040, Math.PI);
-  var rub = wTex("rubber",64,256,function(x,w,h){ for (var k=0;k<70;k++){ var cx = w/2 + (Math.random()<0.5?-1:1)*(4+Math.random()*24) + (Math.random()-0.5)*3, y0 = Math.random()*h*0.6, len = h*(0.15+Math.random()*0.4);
-    var gr = x.createLinearGradient(0,y0,0,y0+len); gr.addColorStop(0,"rgba(20,20,20,0)"); gr.addColorStop(0.3,"rgba(20,20,20,"+(0.1+Math.random()*0.25)+")"); gr.addColorStop(1,"rgba(20,20,20,0)"); x.fillStyle = gr; x.fillRect(cx,y0,1+Math.random()*2.2,len); } });
-  decal(rub, 44, 620, 0, -60, 0); decal(rub, 44, 620, 0, -2740, Math.PI);
-  // ---- buildings: one mesh ----
-  var K = kit(), tan = 0x9c9480, roofC = 0x5b5048, hang = 0x7d8085, dark = 0x1e2226, metal = 0x7d858c, red = 0xb5382c, wht = 0xe6e6e0, earth = 0x5d6a3e;
-  function box(w,h,d,x,z,c,ry,y0){ K.box(w,h,d,x,z,c,ry,y0); }
-  function berm(w,h,d,x,z){ var b = new THREE.CylinderGeometry(0.3,0.707,h,4,1); b.rotateY(Math.PI/4); b.scale(w,1,d); K.add(b, earth, x, h/2-0.2, z); }
-  function mast(x,z,h){ K.add(new THREE.CylinderGeometry(0.25,0.7,h,4), metal, x, h/2, z); }
-  // the alert crew building, the "mole hole": half sunk in the ground, with ramps the crews run out of
-  box(40,4.6,22,-400,40,tan); box(36,3.2,18,-400,40,tan,0,4.6); box(42,0.6,24,-400,40,roofC,0,4.4); box(38,0.6,20,-400,40,roofC,0,7.8);
-  berm(46,4.6,12,-400,23); berm(12,4.6,30,-425,40);
-  box(4,5,0.3,-388,51.1,red);
-  [34,46].forEach(function(tz){ K.add(new THREE.CylinderGeometry(2.6,2.6,12,10,1,true,0,Math.PI), 0xa9adae, -374,0.2,tz, 0,0,Math.PI/2); box(0.4,3.6,3.6,-379.6,tz,dark); });
-  [-410,-400,-390].forEach(function(vx){ K.cyl(0.8,0.8,1.6,vx,36,metal,8,8.4); }); mast(-414,46,16);
-  // control tower and base operations
-  box(34,6,18,-335,-300,tan); box(35,0.7,19,-335,-300,roofC,0,6); box(9,22,9,-318,-300,0xbdb6a6); box(13.5,0.6,13.5,-318,-300,roofC,0,22); box(11,4.2,11,-318,-300,0x1b2a38,0,22.6); box(13.5,0.7,13.5,-318,-300,roofC,0,26.8); mast(-318,-300,34); box(1.4,1.2,1.4,-315,-297,wht,0,27.5);
-  // hangars with their doors facing the apron
-  for (i=0;i<3;i++){ var hz2 = -110-i*110; K.add(new THREE.CylinderGeometry(34,34,76,14,1,false,0,Math.PI), hang, -606,0,hz2, 0,0,Math.PI/2); box(0.6,19,50,-567.6,hz2,0x4a5055); box(0.7,19,1,-567.4,hz2,hang); box(0.7,1,52,-567.3,hz2,hang,0,19); }
-  box(60,9,26,-560,-415,tan); box(61,0.8,27,-560,-415,roofC,0,9); box(40,7,20,-470,-430,tan); box(41,0.8,21,-470,-430,roofC,0,7);
-  // water tower
-  [[-6,-6],[6,-6],[-6,6],[6,6]].forEach(function(l){ K.add(new THREE.CylinderGeometry(0.4,0.5,27,5), metal, -525+l[0], 13.5, 150+l[1]); });
-  K.cyl(1,1,24,-525,150,metal,8); K.cyl(9,9,7.5,-525,150,wht,14,25); K.cyl(9.1,9.1,2.4,-525,150,red,14,27.5); K.cyl(1,9,3.4,-525,150,wht,14,32.5); K.cyl(9,3,3,-525,150,wht,14,22); mast(-525,150,39);
-  // barracks, stores and fuel
-  for (i=0;i<8;i++){ var bx = -520-(i%4)*34, bz = 30+Math.floor(i/4)*62 - (i>3?140:0); box(16,5,46,bx,bz+40,0xb0a890); box(17,0.7,47,bx,bz+40,roofC,0,5); }
-  for (i=0;i<3;i++){ K.cyl(11,11,9,-690,-330+i*30,wht,14); K.cyl(2,11,2,-690,-330+i*30,wht,14,9); }
-  // floodlight masts round the alert apron and the fence
-  var floods = [[-250,-10],[-250,95],[-250,200],[-128,-90],[-128,30],[-128,150]];
-  floods.forEach(function(f){ mast(f[0],f[1],24); box(3.2,1,1,f[0],f[1],0xd8d8d0,0,23.5); });
-  var FX0 = -470, FX1 = -118, FZ0 = -205, FZ1 = 270, fq = [];
-  function fence(x1,z1,x2,z2){ var L = Math.hypot(x2-x1, z2-z1), n = Math.max(1,Math.round(L/14)), ry = Math.atan2(-(z2-z1), x2-x1);
-    for (var k=0;k<=n;k++) box(0.25,3.4,0.25, x1+(x2-x1)*k/n, z1+(z2-z1)*k/n, 0x8a8f92);
-    var g = new THREE.PlaneGeometry(L,3), uv = g.attributes.uv; for (k=0;k<uv.count;k++) uv.setX(k, uv.getX(k)*L/3); g.rotateY(ry); g.translate((x1+x2)/2, 1.5, (z1+z2)/2); fq.push(g); }
-  fence(FX0,FZ0,FX1,FZ0); fence(FX0,FZ1,FX1,FZ1); fence(FX0,FZ0,FX0,-20); fence(FX0,0,FX0,FZ1); fence(FX1,FZ0,FX1,210); fence(FX1,250,FX1,FZ1);
-  box(4,3,4,-112,206,tan); box(5,0.5,5,-112,206,roofC,0,3); box(4,3,4,-476,-10,tan);
-  var fenceT = wTex("fence",32,32,function(x,w,h){ x.strokeStyle = "rgba(200,205,210,.8)"; x.lineWidth = 1.2; for (var k=-32;k<64;k+=8){ x.beginPath(); x.moveTo(k,0); x.lineTo(k+32,32); x.stroke(); x.beginPath(); x.moveTo(k+32,0); x.lineTo(k,32); x.stroke(); } x.fillStyle = "rgba(210,214,218,1)"; x.fillRect(0,0,w,2); }, true);
-  sc.add(new THREE.Mesh(geoJoin(fq, null, true), new THREE.MeshBasicMaterial({ map:fenceT, color: night?0x6a7078:0xffffff, transparent:true, depthWrite:false, side:THREE.DoubleSide })));
-  sc.add(K.mesh());
-  var sign = new THREE.Mesh(new THREE.PlaneGeometry(14,2.6), new THREE.MeshBasicMaterial({ map: wTex("alertSign",256,48,function(x,w,h){ x.fillStyle="#123"; x.fillRect(0,0,w,h); x.fillStyle="#ffcb3d"; x.font="bold 26px Arial"; x.fillText("ALERT CREW",40,34); }) }));
-  sign.position.set(-400,6.3,49.2); sc.add(sign);
-  // lights at night or dusk
-  if (tod!=="day"){
-    sc.add(new THREE.AmbientLight(0x8090b0, night?0.55:0.3));
-    var fl = new THREE.PointLight(0xffe2b0, 1.4, 360); fl.position.set(-330,30,70); sc.add(fl);
-    var lp = [], lc = [];
-    function lamp(x,y,z,c){ col.set(c); lp.push(x,y,z); lc.push(col.r,col.g,col.b); }
-    for (z=300; z>=-3100; z-=60){ var ec = z < -2500 ? 0xffc040 : 0xfff0c8; lamp(-31,1,z,ec); lamp(31,1,z,ec); }
-    for (i=-30;i<=30;i+=6){ lamp(i,1,303,0x40ff70); lamp(i,1,-3103,0xff4030); }
-    for (z=360; z<=900; z+=60) for (i=-2;i<=2;i++) lamp(i*3,1.5,z,0xfff0c8);                 // approach lights
-    for (i=-7;i<=7;i++) if (Math.abs(i)>2) lamp(i*3,1.5,600,0xfff0c8);
-    for (z=260; z>=-3100; z-=45){ lamp(-165,0.8,z,0x4a78ff); lamp(-135,0.8,z,0x4a78ff); }    // blue taxiway lights
-    for (i=-130;i<=-36;i+=24){ lamp(i,0.8,214,0x4a78ff); lamp(i,0.8,246,0x4a78ff); }
-    floods.forEach(function(f){ lamp(f[0],23.4,f[1],0xfff2d0); lamp(f[0]+1.2,23.4,f[1],0xfff2d0); });
-    lamp(-318,34.2,-300,0xff3020); lamp(-525,39.2,150,0xff3020); lamp(-606,34.5,-110,0xff3020); lamp(-606,34.5,-330,0xff3020); lamp(-315,28.6,-297,0x60ff90);
-    for (i=0;i<4;i++){ lamp(-323+i*3.4,24.6,-294.4,0xffd890); lamp(-388+i*2,6.3,51.3,0xffd890); }
-    var lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp,3)); lg.setAttribute("color", new THREE.Float32BufferAttribute(lc,3));
-    var lpt = new THREE.Points(lg, new THREE.PointsMaterial({ vertexColors:true, size:4.5, sizeAttenuation:false, fog:false })); lpt.frustumCulled = false; sc.add(lpt);
-    var apl = new THREE.PointLight(0xffd9a0, 1.2, 420); apl.position.set(-250,40,60); sc.add(apl);
-  }
-}
+function buildAirfield(sc, tod){ GND.usBase(sc, tod); }   // the SAC alert base: see bomber-ground.js
 
 /* ================= state ================= */
 var G = { phase:"menu", paused:false, t:0, station:0, mi:0 };

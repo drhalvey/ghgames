@@ -501,6 +501,7 @@ body.ckOn #gauges{display:none!important}
 <script src="vendor/three.min.js"></script>
 <script src="bomber-world.js"></script>
 <script src="bomber-play.js"></script>
+<script src="bomber-ground.js"></script>
 <script src="gear.js"></script>
 <script src="leaderboard.js"></script>
 <script>
@@ -1445,6 +1446,7 @@ function makeBeacon(color, h){
 
 /* ================= world, weather, smoke and picture engine: see bomber-world.js ================= */
 var W = BomberWorld({ renderer:renderer, gfx:S.gfx, touch:TOUCH, glowTex:glowTex, thunder:function(d){ setTimeout(function(){ if (!G.paused && G.phase!=="menu") rumble(5, clamp(1500/d,0.12,0.5)); }, Math.min(9000, d*1.4)); } });
+var GND = BomberGround({ W:W, gfx:S.gfx, british:true });
 var wTex = W.wTex, geoJoin = W.geoJoin, kit = W.kit, TOD = W.TOD, H = W.H, meshH = W.meshH, puff = W.puff, partsStep = W.partsStep, partsReset = W.partsReset, explode = W.explode, clouds = W.clouds, cloudsFollow = W.cloudsFollow, terrainUpdate = W.terrainUpdate;
 var sky = null, sunLight = null, hemi = null, hemiI = 0.6;
 function setupSky(sc, tod, wx){ var r = W.setupSky(sc, tod, wx); sky = r.sky; hemi = r.hemi; sunLight = r.sun; hemiI = r.hemiI; }
@@ -1452,75 +1454,7 @@ function setupSky(sc, tod, wx){ var r = W.setupSky(sc, tod, wx); sky = r.sky; he
 /* ---- airfield ---- */
 function flatQuad(w,d,x,y,z,ry,tile){ var g = new THREE.PlaneGeometry(w,d), uv = g.attributes.uv; for (var i=0;i<uv.count;i++) uv.setXY(i, uv.getX(i)*w/tile, uv.getY(i)*d/tile); g.rotateX(-Math.PI/2); if (ry) g.rotateY(ry); g.translate(x,y,z); return g; }
 // an RAF V-bomber station in Lincolnshire: ORP beside the threshold, C-type hangars, crew caravans and Bloodhound missiles
-function buildAirfield(sc, tod){
-  var night = tod==="night", i, z;
-  W.countryside(sc, { key:"uk", cols:["#6f8f45","#7f9c4e","#a89a55","#5f7f3c","#8f8248","#7a5f3e","#88a858","#c0ab5e"], hedge:"#2f4a24", woods:22, tint:night?0x8f9ab0:0xffffff, grass:night?0x46563c:0x5f8040, x:-260, z:-1350, w:1150, d:4500, tree:0x37542a });
-  var slabT = wTex("slabV",128,128,function(x,w,h){ x.fillStyle = "#dcdcd8"; x.fillRect(0,0,w,h);
-    for (var k=0;k<900;k++){ var v = 180+Math.random()*70|0; x.fillStyle = "rgba("+v+","+v+","+v+",.5)"; x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*2, 1+Math.random()*2); }
-    x.fillStyle = "rgba(60,60,58,.4)"; x.fillRect(0,0,w,1.2); x.fillRect(0,0,1.2,h); }, true);
-  var PV = [], PC = [], asph = 0x54575a, conc = 0x93938c;
-  function pave(w,d,x,z,c,ry,y){ PV.push(flatQuad(w,d,x,y||0.2,z,ry,15)); PC.push(c==null?asph:c); }
-  pave(60,3400,0,-1400); pave(70,120,0,360,0x47494c); pave(70,120,0,-3160,0x47494c);
-  pave(150,260,-150,250,conc,0,0.21);                                    // the Operational Readiness Platform
-  pave(24,3300,-150,-1500,0x5c5f61); pave(120,24,-84,-1400,0x5c5f61); pave(120,24,-84,-3085,0x5c5f61); pave(24,300,-150,60,0x5c5f61);
-  pave(150,520,-300,-330,conc); pave(150,24,-215,-120,0x5c5f61); pave(8,420,-236,120,asph); pave(200,8,-330,130,asph);
-  [-700,-950,-1200,-1900,-2200].forEach(function(z){ pave(60,60,-235,z,conc,0.6); pave(60,14,-190,z,0x5c5f61); });   // dispersal pans
-  sc.add(new THREE.Mesh(geoJoin(PV, PC, true), new THREE.MeshLambertMaterial({ vertexColors:true, map:slabT, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 })));
-  var paint = [], white = 0xe8e8e0, yel = 0xe0b020;
-  function line(w,d,x,z,c,ry){ paint.push([w,d,x,z,c==null?white:c,ry||0]); }
-  for (z=200; z>-3020; z-=60) line(0.9,30,0,z);
-  line(0.9,3400,-28.5,-1400); line(0.9,3400,28.5,-1400);
-  [1,-1].forEach(function(e){ var z0 = e>0 ? 300 : -3100; for (i=0;i<4;i++){ line(3.2,40,4.6+i*6.4,z0-e*26); line(3.2,40,-4.6-i*6.4,z0-e*26); } line(5,46,12,z0-e*300); line(5,46,-12,z0-e*300); });
-  line(0.5,3300,-150,-1500,yel); for (i=0;i<4;i++) line(0.5,70,-112-i*23+22,160+i*57-22,yel,-Math.PI/4);
-  var pim = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2), new THREE.MeshLambertMaterial({ color:0xffffff, polygonOffset:true, polygonOffsetFactor:-5, polygonOffsetUnits:-5 }), paint.length);
-  var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(1,1,1), pv = new THREE.Vector3(), up = new THREE.Vector3(0,1,0), col = new THREE.Color();
-  paint.forEach(function(p, k){ q.setFromAxisAngle(up, p[5]); pv.set(p[2],0.25,p[3]); sv.set(p[0],1,p[1]); m4.compose(pv,q,sv); pim.setMatrixAt(k, m4); pim.setColorAt(k, col.set(p[4])); });
-  pim.frustumCulled = false; pim.receiveShadow = true; sc.add(pim);
-  var decal = function(tex, w, d, x, z, ry){ var m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshLambertMaterial({ map:tex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-6 })); m.rotation.set(-Math.PI/2, 0, ry||0); m.position.set(x,0.27,z); sc.add(m); };
-  var numT = function(t){ return wTex("rwV"+t,128,128,function(x){ x.fillStyle = "#e8e8e0"; x.font = "bold 118px Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.save(); x.translate(64,68); x.scale(0.62,1); x.fillText(t,0,0); x.restore(); }); };
-  decal(numT("36"), 30, 26, 0, 232, 0); decal(numT("18"), 30, 26, 0, -3032, Math.PI);
-  var rub = wTex("rubberV",64,256,function(x,w,h){ for (var k=0;k<70;k++){ var cx = w/2 + (Math.random()<0.5?-1:1)*(3+Math.random()*20), y0 = Math.random()*h*0.6, len = h*(0.15+Math.random()*0.4), gr = x.createLinearGradient(0,y0,0,y0+len); gr.addColorStop(0,"rgba(15,15,15,0)"); gr.addColorStop(0.3,"rgba(15,15,15,"+(0.12+Math.random()*0.28)+")"); gr.addColorStop(1,"rgba(15,15,15,0)"); x.fillStyle = gr; x.fillRect(cx,y0,1+Math.random()*2.2,len); } });
-  decal(rub, 40, 620, 0, -60, 0); decal(rub, 40, 620, 0, -2740, Math.PI);
-  // ---- buildings: one mesh ----
-  var K = kit(), brick = 0x8a5a46, slate = 0x4a4d52, cream = 0xd8d2bf, dark = 0x1e2226, metal = 0x7d858c, wht = 0xe9ebe8, blueg = 0x5e7078, earth = 0x5d7a3e;
-  function box(w,h,d,x,z,c,ry,y0){ K.box(w,h,d,x,z,c,ry,y0); }
-  function gable(w,h,d,x,z,c,y0){ var g = new THREE.CylinderGeometry(0.01,0.707,h,4,1); g.rotateY(Math.PI/4); g.scale(w,1,d); K.add(g, c, x, y0+h/2, z); }
-  // the QRA hut and the crews' caravans (they really lived in caravans beside their bombers)
-  box(26,4,12,-198,150,cream); gable(27,2.6,13,-198,150,slate,4); box(0.3,2.6,1.4,-184.9,154,0xb5382c,0,0.3); [-3,1,5].forEach(function(d){ box(0.2,1.2,1.6,-184.9,145+d*0.9,dark,0,1.6); });
-  for (i=0;i<5;i++){ var cz = 178+i*13; box(3,2.6,7,-236,cz,i%2?0xcfe0d8:0xe6dcc0,0.2,0.7); box(3.05,0.5,7.05,-236,cz,0x7f9aa0,0.2,1.5); box(0.4,1,0.4,-236,cz-2.4,dark,0.2,3.2); }
-  // three C-type hangars: brick sides, tall sliding doors and a row of pitched roofs
-  for (i=0;i<3;i++){ var hz = -160-i*150; box(54,13,100,-412,hz,brick); box(55,1.2,101,-412,hz,cream,0,11.8); for (var r=0;r<6;r++) gable(54,4.4,16,-412,hz-42+r*16.8,slate,13); box(0.6,10.5,72,-384.6,hz,blueg); for (r=-3;r<=3;r++) box(0.8,10.5,0.5,-384.4,hz+r*10,slate); for (r=-4;r<=4;r++) box(0.8,1.6,8,-384.5,hz+r*9.4,dark,0,9); box(12,5,96,-445,hz,brick); }
-  // the control tower, a Very Heavy Bomber type with a glass cab
-  box(22,8,16,-222,-250,cream); box(23,0.6,17,-222,-250,0xb9b3a2,0,8); box(14,4,12,-222,-250,cream,0,8.6); box(15,0.5,13,-222,-250,0xb9b3a2,0,12.6); box(10,3.4,9,-222,-250,0x20303c,0,13.1); box(11,0.5,10,-222,-250,cream,0,16.5); K.add(new THREE.CylinderGeometry(0.15,0.3,12,5), metal, -222,22,-250); [-7,0,7].forEach(function(d){ box(0.3,2,4,-210.9,-250+d*0.8,dark,0,3); box(0.3,1.6,3,-214.9,-250+d*0.55,dark,0,9.6); });
-  // blast walls, fuel, water tower, station buildings
-  [[-262,-60],[-262,-20],[-262,20]].forEach(function(p){ var b = new THREE.CylinderGeometry(0.3,0.707,4.4,4,1); b.rotateY(Math.PI/4); b.scale(12,1,34); K.add(b, earth, p[0], 2, p[1]); });
-  for (i=0;i<8;i++){ var bx = -480-(i%4)*30, bz = 0+Math.floor(i/4)*90; box(12,6,44,bx,bz,brick); gable(13,3.6,45,bx,bz,slate,6); box(1.4,3,1.4,bx,bz+12,brick,0,8); }
-  [[-5,-5],[5,-5],[-5,5],[5,5]].forEach(function(l){ K.add(new THREE.CylinderGeometry(0.5,0.6,20,5), metal, -520+l[0], 10, -120+l[1]); }); box(16,8,16,-520,-120,wht,0,20); gable(17,2,17,-520,-120,slate,28);
-  for (i=0;i<3;i++) K.cyl(9,9,7,-560,-260+i*24,wht,14);
-  // Bloodhound surface-to-air missiles guarding the V-bomber base, white on their launchers and pointing at the sky
-  for (i=0;i<8;i++){ var px = -330-(i%4)*24, pz = 330+Math.floor(i/4)*32, mm = function(geo,c,x,y,z){ geo.translate(x,y,z); geo.rotateX(0.75); K.add(geo, c, px, 2.6, pz); }; K.cyl(2.4,3,1.6,px,pz,blueg,8);
-    mm(new THREE.CylinderGeometry(0.28,0.28,7,8).rotateX(Math.PI/2),wht,0,0,0); mm(new THREE.ConeGeometry(0.28,1.6,8).rotateX(-Math.PI/2),wht,0,0,-4.3); [[-0.7,0.5],[0.7,0.5],[-0.7,-0.4],[0.7,-0.4]].forEach(function(o){ mm(new THREE.CylinderGeometry(0.24,0.24,4,7).rotateX(Math.PI/2),0xd9dcd8,o[0],o[1],1.8); }); mm(new THREE.BoxGeometry(3,0.08,1.2),wht,0,0,-0.4); }
-  var floods = [[-232,140],[-232,260],[-70,385],[-232,370],[-330,-60],[-330,-560]];
-  floods.forEach(function(f){ K.add(new THREE.CylinderGeometry(0.2,0.5,20,4), metal, f[0],10,f[1]); box(3,0.9,0.9,f[0],f[1],0xd8d8d0,0,19.6); });
-  for (i=0;i<4;i++){ box(2.4,1.9,6.4,-215+i*5,115+i*3,0x3f4f5a,0.5,0.7); box(2.2,1.5,1.8,-216.5+i*5,112.6+i*3,0x3f4f5a,0.5,1.6); }     // bowsers and crew buses
-  var km = K.mesh(); sc.add(km);
-  var sign = new THREE.Mesh(new THREE.PlaneGeometry(9,1.5), new THREE.MeshBasicMaterial({ map: wTex("qraSign",256,44,function(x,w,h){ x.fillStyle="#1c3a5a"; x.fillRect(0,0,w,h); x.fillStyle="#fff"; x.font="bold 26px Arial"; x.fillText("Q.R.A.  CREWS",34,32); }) })); sign.position.set(-184.8,3.3,149); sign.rotation.y = Math.PI/2; sc.add(sign);
-  if (tod!=="day"){
-    sc.add(new THREE.AmbientLight(0x8090b0, night?0.5:0.25));
-    var fl = new THREE.PointLight(0xffe2b0, 1.5, 420); fl.position.set(-215,28,215); sc.add(fl);
-    var apl = new THREE.PointLight(0xffd9a0, 1.1, 420); apl.position.set(-320,34,-220); sc.add(apl);
-    var lp = [], lc = [];
-    function lamp(x,y,z,c){ col.set(c); lp.push(x,y,z); lc.push(col.r*2,col.g*2,col.b*2); }
-    for (z=300; z>=-3100; z-=60){ lamp(-31,1,z,0xfff0c8); lamp(31,1,z,0xfff0c8); }
-    for (i=-30;i<=30;i+=6){ lamp(i,1,303,0x40ff70); lamp(i,1,-3103,0xff4030); }
-    for (z=360; z<=960; z+=60) for (i=-1;i<=1;i++) lamp(i*3,1.5,z,0xfff0c8);
-    for (z=180; z>=-3100; z-=45){ lamp(-164,0.8,z,0x4a78ff); lamp(-136,0.8,z,0x4a78ff); }
-    floods.forEach(function(f){ lamp(f[0],19.4,f[1],0xfff2d0); lamp(f[0]+1.2,19.4,f[1],0xfff2d0); }); lamp(-222,28.4,-250,0xff3020); lamp(-520,31,-120,0xff3020);
-    for (i=0;i<5;i++) lamp(-234.2,2.2,178+i*13,0xffd890); for (i=-2;i<=2;i++) lamp(-216.6,15,-250+i*1.8,0xffe0a0);
-    var lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp,3)); lg.setAttribute("color", new THREE.Float32BufferAttribute(lc,3));
-    var lpt = new THREE.Points(lg, new THREE.PointsMaterial({ vertexColors:true, size:4.5, sizeAttenuation:false, fog:false })); lpt.frustumCulled = false; sc.add(lpt);
-  }
-}
+function buildAirfield(sc, tod){ GND.ukBase(sc, tod); }   // see bomber-ground.js
 
 /* ================= state ================= */
 var G = { phase:"menu", paused:false, t:0, station:0, mi:0 };

@@ -593,15 +593,15 @@ function showChoice(o) {
   var h = ""; opts.forEach(function (op, i) { h += '<button data-i="' + i + '"><em>' + (i + 1) + "</em><b>" + esc(op.t) + "</b><span>" + esc(op.s || "") + "</span></button>"; });
   $("wrOpts").innerHTML = h;
   $("wrOpts").querySelectorAll("button").forEach(function (b) { b.onclick = function () { pick(+b.dataset.i); }; });
-  $("wrChoice").classList.remove("hide");
+  show2("wrChoice", true);
   tone(520, 0.12, 0.05, "triangle"); setTimeout(function () { tone(780, 0.16, 0.05, "triangle"); }, 130);
 }
-function show2(id, on) { $(id).classList.toggle("hide", !on); }
+function show2(id, on) { if (id === "wrChoice") $("wrPlay").classList.toggle("wrAsk", on); $(id).classList.toggle("hide", !on); }
 function pick(i) {
   if (!W || !W.choice) return;
   var op = W.choice.opts[i]; if (!op) return;
   if (op.wise) W.wise++; if (op.once) W.once[op.go] = 1; else W.path.push(op.t);
-  W.choice = null; $("wrChoice").classList.add("hide"); if (op.m) mood(op.m);
+  W.choice = null; show2("wrChoice", false); if (op.m) mood(op.m);
   W.pc = W.labels[op.go];
   tone(900, 0.06, 0.04, "square");
 }
@@ -609,7 +609,7 @@ function pick(i) {
 function choiceClock(dt) {
   if (!W.choice || !W.left) return; var o = W.choice.o, was = Math.ceil(W.left); W.left = Math.max(0, W.left - dt); $("wrTimeI").style.width = W.left / o.time * 100 + "%";
   if (Math.ceil(W.left) !== was && W.left < 10) tone(980, 0.04, 0.03, "square");
-  if (W.left <= 0) { W.choice = null; W.path.push("You waited"); $("wrChoice").classList.add("hide"); W.pc = W.labels[o.late]; }
+  if (W.left <= 0) { W.choice = null; W.path.push("You waited"); show2("wrChoice", false); W.pc = W.labels[o.late]; }
 }
 var noteT = 0;
 function showNote(html) { var n = $("wrNote"); n.innerHTML = "📜 " + html + '<small>tap to close</small>'; n.classList.remove("hide"); noteT = 14; }
@@ -856,7 +856,7 @@ function resize3D() {
 }
 function frame3D(dt) {
   var c = R3.cam, w = innerWidth, h = innerHeight, playing = W && W.plan && !$("wrPlay").classList.contains("hide");
-  var topPx = playing ? 64 : 0, botPx = playing ? Math.max(130, $("wrBottom").offsetHeight + 12) : 0;
+  var topPx = playing ? 64 : 0, botPx = playing ? Math.max(h < 480 ? 50 : 130, $("wrBottom").offsetHeight + 12) : 0;
   var tn = Math.tan(c.fov * D2R / 2), free = Math.max(0.3, (h - topPx - botPx) / h);
   var boardSize = playing ? (c.aspect > 1.3 ? 11.7 : 10.8) : 22;
   var dT = Math.max(boardSize / (free * 2 * tn), boardSize / (0.96 * 2 * tn * c.aspect)), dyT = ((botPx - topPx) / 2) / h * (2 * dT * tn);
@@ -927,7 +927,7 @@ function brief(i) {
 }
 function startPlan() {
   newWar(PLANS[cur]); ac();
-  $("wrPlan").textContent = W.plan.name; $("wrTty").innerHTML = ""; $("wrChoice").classList.add("hide"); hideNote();
+  $("wrPlan").textContent = W.plan.name; $("wrTty").innerHTML = ""; show2("wrChoice", false); hideNote();
   $("wrSpd").textContent = "1x"; setDefcon(5); paintStat(); paintMood();
   scr("wrPlay");
 }
@@ -1013,6 +1013,8 @@ function css() {
     "#wrLb{margin-top:10px}",
     "#btnWar{margin-top:2px}",
     "@media (max-width:900px){#wrBottom{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 46px)}}",
+    "@media (max-height:480px){#wrBottom{bottom:max(6px,env(safe-area-inset-bottom));width:min(620px,calc(100% - 300px))}#wrTty{font-size:12px;min-height:38px;padding:4px 10px;line-height:1.25}#wrTty .l:not(:last-child){display:none}#wrMood{padding:2px 10px}#wrChoice{padding:7px 9px;margin-bottom:5px}#wrQ{font-size:13.5px;margin-bottom:5px}#wrAdvB{padding:4px 9px;margin:-1px 0 4px 8px}#wrAdv{margin-bottom:5px}#wrAdv p{font-size:12px;margin:0}#wrOpts{flex-wrap:nowrap;gap:6px}#wrOpts button{flex:1 1 0;padding:6px 8px}#wrOpts button b{font-size:13px}#wrOpts button span{font-size:11px;line-height:1.2}}",
+    ".wrAsk #wrNote{display:none}@media (max-height:480px){.wrAsk #wrTty{display:none}.wrAsk #wrMood{border-bottom:2px solid #2b3a4a;border-radius:10px}.wrAsk #wrBottom{width:min(760px,calc(100% - 20px));bottom:46px}}",
     "@media (max-width:520px){#wrTty{font-size:11.5px;min-height:48px;padding:6px 10px}#wrTty .l:not(:nth-last-child(-n+2)){display:none}#wrNote{font-size:12px;padding:7px 9px}#wrChoice{padding:8px 10px}#wrQ{font-size:14px}#wrOpts button{flex-basis:100%;padding:7px 10px}#wrOpts button b{font-size:14px}#wrTop .pill b{font-size:13px}}"
   ].join("\n");
   document.head.appendChild(st);

@@ -620,6 +620,8 @@ function buildTerrain(sc, mis, route) {
   // one set of corners for every chunk, and two sets of triangles: full for close by, half for further away
   var pg = new THREE.PlaneGeometry(CHK, CHK, SEG, SEG); TER.ix = pg.index; TER.ix2 = lodIndex(SEG);
   TER.water = sea(sc, 44000, th.water, true);
+  // a plain dark sea bed under the clear water, so no edge of the ground shows through it
+  var bed = new THREE.Mesh(new THREE.PlaneGeometry(44000, 44000), new THREE.MeshLambertMaterial({ color: th.water })); bed.position.z = -11; TER.water.add(bed);
   // the far country: one big coarse mesh out to the horizon, rebuilt a few rows at a time
   var FS = HI ? 170 : 56, FW = HI ? 29000 : 20000, fg = new THREE.PlaneGeometry(FW, FW, FS, FS); fg.rotateX(-Math.PI / 2); ["color", "aM"].forEach(function (k) { fg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(fg.attributes.position.count * 3), 3)); });
   var fm = new THREE.Mesh(fg, TER.mat); fm.frustumCulled = false; sc.add(fm);

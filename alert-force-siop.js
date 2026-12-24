@@ -104,7 +104,11 @@ var WATER = [
 ];
 
 /* ======================= the six strategies =======================
-   Script ops: say, wait, def, launch, wf (wait for flights), choice, lab, go, end, note, fx */
+   Script ops: say, wait, def, launch, wf (wait for flights), choice, lab, go, end, note, fx,
+   m [tension, trust] and test (jump to go when the test is true).
+   A choice can carry adv (what your advisers think) and time/late (seconds to decide, and where
+   the story goes if nobody speaks). Tension and trust come from your choices, and some
+   paths only open when they are right. Waiting is never punished: it was the safest thing to do. */
 function intro() {
   return [
     { def: 3 },
@@ -119,32 +123,60 @@ var PLANS = [
    idea: "Any attack on America or its friends, even a small one, could be answered with everything at once.",
    how: "In January 1954 Secretary of State Dulles said America would answer an attack \"at places and with means of its own choosing\". It was cheaper than keeping big armies. The weak spot: would anyone believe America would start a world war over a small fight? Critics called it all or nothing, and Kennedy dropped it in 1961.",
    ops: function () { return intro().concat([
+     { fx: "berlin" },
      { say: "Soviet tanks are rolling up to the line in Berlin.", who: "EUCOM" },
-     { choice: "Massive Retaliation only has a very big answer. What do you do?", opts: [
-       { t: "Threaten everything", s: "Tell Moscow any attack means all-out war.", go: "threat" },
-       { t: "Ask for talks", s: "Not in the plan, but leaders can always talk.", go: "talk", wise: 1 } ] },
+     { choice: "Massive Retaliation only has a very big answer. What do you do?", adv: [["GENERAL", "The plan is clear. Tell them any move means everything."], ["AMBASSADOR", "They will not believe that. Nobody burns the world down over one street."]], opts: [
+       { t: "Threaten everything", s: "Tell Moscow any attack means all-out war.", go: "threat", m: [20, -8] },
+       { t: "Send a convoy to test them", s: "Unarmed lorries down the motorway to West Berlin.", go: "convoy", m: [8, 4] },
+       { t: "Ask for talks", s: "Not in the plan, but leaders can always talk.", go: "talk", m: [-15, 15], wise: 1 } ] },
+     { lab: "convoy" },
+     { say: "The convoy is stopped at a checkpoint for a long, cold night. Then the barrier lifts and it drives through.", who: "EUCOM" },
+     { note: "<b>Real history:</b> in August 1961 Kennedy sent about 1,500 soldiers down the motorway to West Berlin to see what would happen. They were let through." },
+     { say: "Neither side wanted a fight. But the tanks are still nose to nose.", who: "CIA" },
+     { choice: "Ten tanks on each side, engines running, a few dozen metres apart.", adv: [["GENERAL", "Bring up more. Show them we mean it."], ["AMBASSADOR", "Somebody has to move first. Pull one back and see."]], opts: [
+       { t: "Pull one tank back", s: "Five metres. See if they do the same.", go: "step", m: [-20, 18], wise: 1 },
+       { t: "Bring up more tanks", s: "And remind them of the big threat.", go: "threat", m: [14, -20] } ] },
+     { lab: "step" },
+     { say: "One American tank reverses. A minute later, one Soviet tank does too. Then another.", who: "EUCOM" },
+     { fx: "standdown" },
+     { end: "peace", id: "tanks", why: "You found a small step that the plan never offered, and the other side copied it." },
      { lab: "threat" },
      { say: "Washington warns Moscow: any attack will be met with massive retaliation.", who: "STATE" },
      { say: "Moscow does not believe America would really go to war over Berlin. The tanks keep coming.", who: "CIA" },
      { note: "<b>The problem:</b> a threat that is too big is hard to believe. This is called a <b>credibility</b> problem." },
-     { choice: "Your bluff has been called.", opts: [
+     { choice: "Your bluff has been called.", adv: [["GENERAL", "If we do nothing now, no one will ever believe us again."], ["AMBASSADOR", "Better to be laughed at than to start this war. But there may be a middle way."]], opts: [
        { t: "Carry out Massive Retaliation", s: "Launch the whole force.", go: "war" },
-       { t: "Back down", s: "No war, but the threat now means nothing.", go: "back", wise: 1 } ] },
+       { t: "Offer them a way out", s: "A private note. It only works if they trust you.", go: "offer", m: [-8, 6], wise: 1 },
+       { t: "Back down", s: "No war, but the threat now means nothing.", go: "back" } ] },
+     { lab: "offer" }, { test: ["tru", 36], go: "offerOk" },
+     { say: "Moscow reads the note and does not trust it. They think it is a trick.", who: "CIA" },
      { lab: "back" }, { def: 3 },
      { say: "America backs down. No bombs fall, but nobody believes the threat any more.", who: "STATE" },
-     { end: "close", why: "You avoided war, but Massive Retaliation failed as a threat. That is exactly why Kennedy swapped it for Flexible Response." },
+     { end: "close", id: "bluff", why: "You avoided war, but Massive Retaliation failed as a threat. That is exactly why Kennedy swapped it for Flexible Response." },
+     { lab: "offerOk" }, { def: 3 },
+     { say: "The tanks stop. Nobody signs anything, and both armies stay where they are.", who: "STATE" },
+     { end: "truce", id: "note", why: "A quiet note did what the loud threat could not. But Berlin stayed divided, and the tanks stayed close." },
      { lab: "talk" },
-     { say: "Leaders talk on a secret back channel. The tanks stop at the line and both sides pull back.", who: "STATE" },
+     { say: "Leaders talk on a secret back channel. Moscow asks a high price: leave West Berlin.", who: "STATE" },
+     { choice: "Two million people in West Berlin are counting on you.", adv: [["GENERAL", "Give up Berlin and every friend we have will wonder who is next."], ["AMBASSADOR", "We can say no and still keep talking. They have not walked out."]], opts: [
+       { t: "Say no, and keep talking", s: "Slow, dull and safe.", go: "hold", m: [-6, 8], wise: 1 },
+       { t: "Walk out of the talks", s: "And go back to the big threat.", go: "threat", m: [22, -28] },
+       { t: "Give up West Berlin", s: "The crisis ends today.", go: "give", m: [-20, -25] } ] },
+     { lab: "give" }, { def: 3 },
+     { say: "The crisis is over. But London, Paris and Bonn have stopped returning your calls.", who: "STATE" },
+     { end: "truce", id: "gave", why: "No war, but your friends were let down, and the next demand will be bigger." },
+     { lab: "hold" },
+     { say: "The tanks stop at the line and both sides pull back.", who: "EUCOM" },
      { note: "<b>Real history:</b> this happened at Checkpoint Charlie in Berlin in October 1961. American and Soviet tanks faced each other for 16 hours, then backed away one at a time." },
      { fx: "standdown" },
-     { end: "peace", why: "Talking worked where the giant threat could not." },
+     { end: "peace", id: "talked", why: "Talking worked where the giant threat could not." },
      { lab: "war" }, { def: 1 },
      { say: "EXECUTE. All bombers, missiles and submarines launch.", who: "SAC" },
      { launch: ["us", "bomber", US_BOMB, cat(SU_CITY, CHINA)] }, { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "slbm", US_SUB, ["leningrad", "severo", "ukrainka"]] },
      { wait: 5 },
      { say: "Soviet rockets that got away in time fire back.", who: "NORAD" },
      { launch: ["su", "icbm", SU_ICBM, cat(US_CITY, ["omaha"])] }, { launch: ["su", "mrbm", CUBA, ["homestead", "barksdale", "washington"]] }, { launch: ["su", "bomber", SU_BOMB, ["loring", "vforce", "holyloch", "jupiter"]] },
-     { wf: 1 }, { end: "war", why: "The threat was carried out. Both sides were ruined, over a fight in one city." }
+     { wf: 1 }, { end: "war", id: "all", why: "The threat was carried out. Both sides were ruined, over a fight in one city." }
    ]); } },
  { id: "siop62", name: "SIOP-62", year: "1960 to 1962", who: "The first Single Integrated Operational Plan", ic: "📋",
    idea: "One giant plan for every American nuclear weapon, all fired together at the USSR, China and their allies.",
@@ -152,21 +184,50 @@ var PLANS = [
    ops: function () { return intro().concat([
      { say: "WARNING. Radar in Greenland reports many objects coming over the North Pole!", who: "NORAD" },
      { fx: "blips" },
-     { choice: "The plan says: launch everything now, before their missiles land.", opts: [
+     { choice: "The plan says: launch everything now, before their missiles land.", time: 45, late: "slow", adv: [["GENERAL", "If it is real we have fifteen minutes. The missiles must go now or be lost."], ["RADAR OFFICER", "Sir, the echoes are odd. They are not getting any closer."]], opts: [
        { t: "Execute SIOP-62", s: "Everything, at everyone, now.", go: "war" },
-       { t: "Check the radar again", s: "Use a few of your precious minutes.", go: "check", wise: 1 } ] },
+       { t: "Send bombers to turn-back points", s: "They wait there. With no order, they come home.", go: "posit", m: [12, 0] },
+       { t: "Check the radar again", s: "Use a few of your precious minutes.", go: "check", m: [-5, 4], wise: 1 } ] },
+     { lab: "slow" },
+     { say: "Nobody gives the order. The room is silent. The minutes pass, and nothing lands.", who: "SAC" }, { go: "check" },
+     { lab: "posit" },
+     { launch: ["us", "bomber", US_BOMB, ["thule", "thule", "holyloch", "holyloch"], { probe: 1 }] },
+     { say: "Alert bombers are away. They will circle and wait at their control points.", who: "SAC" },
+     { note: "<b>How it really worked:</b> this was called <b>positive control</b>, or fail-safe. A bomber flew to a point outside Soviet airspace and turned home unless it was given a coded order to go on." },
+     { wait: 3 },
      { lab: "check" }, { wait: 2 },
      { say: "Thule radar: the echoes were the Moon rising over Norway. FALSE ALARM.", who: "NORAD" },
-     { fx: "noblips" },
+     { fx: "noblips" }, { fx: "recall" },
      { note: "<b>Real history:</b> on 5 October 1960 the new radar at Thule mistook the rising Moon for a missile attack. Officers checked, and nothing was launched." },
      { say: "But the crisis goes on. The missiles in Cuba are nearly ready.", who: "CIA" },
-     { choice: "Some generals say: fire the whole plan first, before Cuba's missiles are ready.", opts: [
+     { lab: "plan" },
+     { choice: "Some generals say: fire the whole plan first, before Cuba's missiles are ready.", adv: [["GENERAL", "We are far ahead today. We may not be tomorrow."], ["SCIENTIST", "The dust would blow over our friends as well. No side would be left to win."]], opts: [
        { t: "Execute the whole plan", s: "There is no smaller choice in SIOP-62.", go: "war" },
-       { t: "Blockade Cuba and talk", s: "Step outside the plan.", go: "talk", wise: 1 } ] },
+       { t: "Ask for a smaller plan", s: "Surely there is something between nothing and everything?", go: "ask", once: 1 },
+       { t: "Blockade Cuba and talk", s: "Step outside the plan.", go: "talk", m: [-10, 12], wise: 1 } ] },
+     { lab: "ask" },
+     { say: "There is no smaller plan, sir. It took a year and a half to write, and it is all one piece.", who: "JSTPS" },
+     { note: "<b>Real history:</b> on 13 September 1961 Kennedy was shown SIOP-62 and asked much the same thing. He was told that leaving targets out would be very hard. He ordered a new plan." },
+     { go: "plan" },
      { lab: "talk" }, { fx: "quarantine" },
      { say: "Navy ships ring Cuba. Kennedy and Khrushchev trade letters.", who: "STATE" },
+     { say: "One of our spy planes has lost its way near the North Pole. It is over Siberia, and fighters are climbing to meet it!", who: "SAC" }, { m: [15, 0] },
+     { choice: "Moscow may think it is looking for targets.", time: 45, late: "sorry", adv: [["GENERAL", "Send fighters to bring him home, and get the bombers moving."], ["AMBASSADOR", "Tell them the truth at once: he is lost, and he is alone."]], opts: [
+       { t: "Send the bombers forward", s: "Just in case.", go: "fwd", m: [25, -20] },
+       { t: "Own up and call him home", s: "Tell Moscow it was a mistake.", go: "sorry", m: [-15, 15], wise: 1 } ] },
+     { lab: "fwd" },
+     { launch: ["us", "bomber", US_BOMB, ["thule", "holyloch", "vforce", "thule"], { probe: 1 }] },
+     { say: "Moscow sees a lost spy plane and then a wall of bombers. Their rockets are being fuelled.", who: "CIA" }, { wait: 2 },
+     { test: ["ten", 95], go: "scare" },
+     { say: "The spy plane glides home on empty tanks. The bombers are called back with minutes to spare.", who: "SAC" }, { fx: "recall" }, { def: 3 },
+     { end: "brink", id: "forward", why: "It ended well by luck. One more push, and somebody would have fired first." },
+     { lab: "scare" },
+     { say: "Moscow believes the attack has begun.", who: "CIA" }, { go: "war" },
+     { lab: "sorry" },
+     { say: "The pilot turns for Alaska, runs out of fuel, and glides to a safe landing on the ice.", who: "SAC" },
+     { note: "<b>Real history:</b> on 27 October 1962 Captain Charles Maultsby's U-2 strayed over Siberia after bright northern lights spoiled his star sights. He got home safely. Khrushchev complained that it could have been taken for a bomber." },
      { fx: "standdown" },
-     { end: "peace", why: "You kept the giant plan in its safe. A plan with only one choice is a dangerous plan." },
+     { end: "peace", id: "safe", why: "You kept the giant plan in its safe. A plan with only one choice is a dangerous plan." },
      { lab: "war" }, { def: 1 },
      { say: "EXECUTE SIOP-62. Every weapon, every target.", who: "SAC" },
      { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "bomber", US_BOMB, cat(SU_CITY, CHINA)] }, { launch: ["us", "slbm", US_SUB, ["leningrad", "olenya", "ukrainka"]] },
@@ -174,7 +235,7 @@ var PLANS = [
      { say: "Targets in China are on the list too, even though China is not fighting. The plan has no way to leave them out.", who: "JSTPS" },
      { say: "Surviving Soviet forces fire back.", who: "NORAD" },
      { launch: ["su", "icbm", SU_ICBM, cat(["washington", "newyork", "chicago"], ["omaha", "malmstrom"])] }, { launch: ["su", "mrbm", CUBA, ["homestead", "barksdale"]] }, { launch: ["su", "bomber", SU_BOMB, ["london", "paris", "vforce", "jupiter", "holyloch"]] },
-     { wf: 1 }, { end: "war", why: "SIOP-62 worked exactly as written, and that was the horror of it: one big button, and no way to stop halfway." }
+     { wf: 1 }, { end: "war", id: "all", why: "SIOP-62 worked exactly as written, and that was the horror of it: one big button, and no way to stop halfway." }
    ]); } },
  { id: "cf", name: "Counterforce: No Cities", year: "1962", who: "Defence Secretary Robert McNamara", ic: "🎯",
    idea: "Aim only at the enemy's bombers, missiles and bases, never at cities, and hope they do the same.",
@@ -183,76 +244,99 @@ var PLANS = [
      { say: "Soviet bombers are taking off from their Arctic bases!", who: "NORAD" },
      { launch: ["su", "bomber", ["olenya", "engels"], ["thule", "loring"], { probe: 1 }] },
      { wait: 3 },
-     { choice: "No Cities lets you hit military targets only. Strike their bases now?", opts: [
+     { choice: "No Cities lets you hit military targets only. Strike their bases now?", time: 45, late: "watch", adv: [["GENERAL", "Their bases are half empty and their rockets take hours to fuel. Now is the time."], ["INTELLIGENCE", "Only a few are up. That is a show, not a war."]], opts: [
        { t: "Hit their bases only", s: "Rockets, bombers and the fleet. No cities.", go: "cf" },
-       { t: "Wait: are they really attacking?", s: "Watch where the bombers go.", go: "watch", wise: 1 } ] },
+       { t: "Spread our bombers out", s: "Move them to small airfields so they are safe.", go: "spread", m: [6, 2] },
+       { t: "Wait: are they really attacking?", s: "Watch where the bombers go.", go: "watch", m: [-4, 5], wise: 1 } ] },
+     { lab: "spread" },
+     { say: "Bombers land at airports all over the country. With our force safe, there is no hurry to shoot.", who: "SAC" },
+     { note: "<b>Real history:</b> in October 1962 SAC sent about 180 B-47s to civil and spare airfields. A force that cannot be caught on the ground does not have to fire first." },
      { lab: "watch" }, { wait: 3 },
      { fx: "recall" },
      { say: "The Soviet bombers turn back at the edge of our radar. It was a show of strength.", who: "NORAD" },
-     { choice: "Both sides are on a hair trigger.", opts: [
-       { t: "Talk to Moscow", s: "Calm things down before someone makes a mistake.", go: "talk", wise: 1 },
+     { choice: "Both sides are on a hair trigger.", adv: [["GENERAL", "They have shown us their hand, and it is weak."], ["AMBASSADOR", "They turned back. That was a message. Answer it."]], opts: [
+       { t: "Talk to Moscow", s: "Calm things down before someone makes a mistake.", go: "talk", m: [-15, 12], wise: 1 },
        { t: "Hit their bases while they are weak", s: "Counterforce strike.", go: "cf" } ] },
      { lab: "talk" },
-     { say: "Kennedy and Khrushchev agree a deal. The missiles leave Cuba.", who: "STATE" },
+     { say: "Khrushchev will take his missiles home if yours leave Turkey. He asks you to say so out loud.", who: "STATE" },
+     { choice: "You are close to a deal. How do you finish it?", adv: [["ADVISER", "Go on television and tell the world we won."], ["AMBASSADOR", "Leave him room to save face, and he will keep his word."]], opts: [
+       { t: "Promise Turkey in private", s: "Swap both sets of missiles, with no boasting.", go: "deal", m: [-20, 18], wise: 1 },
+       { t: "Say yes, then boast", s: "Tell the world he blinked.", go: "boast", m: [5, -25] } ] },
+     { lab: "boast" }, { def: 3 },
+     { say: "The missiles go home. But Khrushchev is furious, and orders many more rockets built.", who: "CIA" },
+     { end: "truce", id: "boast", why: "The crisis ended, but a rival who has been laughed at starts planning the next round." },
+     { lab: "deal" },
+     { say: "Kennedy and Khrushchev agree. The missiles leave Cuba.", who: "STATE" },
      { note: "<b>Real history:</b> after the crisis both sides set up the \"hotline\" (June 1963), a direct link so leaders could talk fast in an emergency." },
      { fx: "standdown" },
-     { end: "peace", why: "Waiting to be sure turned a scary moment into a deal." },
+     { end: "peace", id: "deal", why: "Waiting to be sure turned a scary moment into a deal." },
      { lab: "cf" }, { def: 1 },
      { say: "Counterforce strike. Military targets only.", who: "SAC" },
      { launch: ["us", "icbm", US_ICBM, ["plesetsk", "tyuratam", "engels"]] }, { launch: ["us", "bomber", US_BOMB, ["olenya", "ukrainka", "severo"]] }, { launch: ["us", "slbm", ["polarisM"], CUBA] },
      { wf: 1 },
      { say: "Most Soviet bases are hit. Their cities are spared, for now.", who: "SAC" },
      { say: "Moscow: there are no rules in a nuclear war. Hidden submarines are still at sea.", who: "CIA" },
-     { choice: "Their submarines are aimed at our bases, and many bases are near our cities.", opts: [
+     { choice: "Their submarines are aimed at our bases, and many bases are near our cities.", adv: [["GENERAL", "We have to find those submarines before they shoot."], ["AMBASSADOR", "Stop now. There may still be someone in Moscow who can."]], opts: [
        { t: "Offer to stop now", s: "Keep the cities safe, if they agree.", go: "stop", wise: 1 },
        { t: "Hunt their last forces", s: "Try to finish the job.", go: "more" } ] },
      { lab: "stop" },
      { say: "Moscow fires its submarines at our bases anyway, then agrees to stop.", who: "NORAD" },
      { launch: ["su", "slbm", SU_SUB, ["omaha", "castle", "barksdale", "loring"]] },
      { wf: 1 },
-     { say: "The war stops. But dust from the bases drifts over the nearby cities.", who: "SAC" },
-     { end: "limited", why: "No Cities kept the cities as hostages, and it nearly worked. But bases sit next to towns, and the other side never agreed to the rules." },
+     { say: "The war stops. But dust from the bases drifts across half the world.", who: "SAC" },
+     { end: "limited", id: "stop", why: "No Cities kept the cities as hostages, and it nearly worked. But bases sit next to towns, and the other side never agreed to the rules." },
      { lab: "more" },
      { say: "Feeling cornered, Moscow fires everything it has left at everything.", who: "NORAD" },
      { launch: ["su", "slbm", SU_SUB, cat(["washington", "newyork", "la", "chicago"], ["omaha"])] }, { launch: ["su", "mrbm", CUBA, ["homestead"]] },
      { wait: 3 },
      { launch: ["us", "slbm", ["polarisN", "polarisP"], SU_CITY] },
-     { wf: 1 }, { end: "war", why: "Once a war starts, it is very hard to keep it \"just military\". Each side feared losing everything, so each fired everything." }
+     { wf: 1 }, { end: "war", id: "more", why: "Once a war starts, it is very hard to keep it \"just military\". Each side feared losing everything, so each fired everything." }
    ]); } },
  { id: "fr", name: "Flexible Response", year: "1961 (NATO 1967)", who: "President Kennedy and General Maxwell Taylor", ic: "🪜",
    idea: "Have many steps between doing nothing and all-out war, and climb only as high as you must.",
    how: "General Taylor's book The Uncertain Trumpet (1959) asked for more choices than all or nothing. Kennedy built up ordinary forces as well as missiles. In October 1962 he chose a step: a naval \"quarantine\" around Cuba instead of bombing it. NATO made Flexible Response its official strategy in 1967. The danger: each step up can lead to the next one, like a ladder.",
    ops: function () { return intro().concat([
      { say: "Spy planes confirm it: Soviet missiles in Cuba can reach most of America.", who: "CIA" },
-     { choice: "Pick your first step on the ladder.", opts: [
-       { t: "Naval quarantine", s: "Ships stop more missiles reaching Cuba.", go: "q", wise: 1 },
-       { t: "Air strike on Cuba", s: "Bomb the missile sites with ordinary bombs.", go: "air" },
+     { choice: "Pick your first step on the ladder.", adv: [["GENERAL", "Bomb the sites today, before they are ready."], ["DEFENCE SECRETARY", "Ships give Khrushchev time to think. Bombs do not."]], opts: [
+       { t: "Naval quarantine", s: "Ships stop more missiles reaching Cuba.", go: "q", m: [-4, 6], wise: 1 },
+       { t: "Air strike on Cuba", s: "Bomb the missile sites with ordinary bombs.", go: "air", m: [20, -15] },
        { t: "Top of the ladder", s: "Launch the whole nuclear plan.", go: "war" } ] },
      { lab: "q" }, { fx: "quarantine" }, { fx: "ships" },
      { say: "US Navy ships form a ring around Cuba. Soviet cargo ships are heading for it.", who: "NAVY" },
      { wait: 5 }, { fx: "shipsback" },
      { say: "The Soviet ships stop, then turn back!", who: "NAVY" },
      { note: "<b>Real history:</b> on 24 October 1962 Soviet ships stopped short of the line. Dean Rusk said: \"We're eyeball to eyeball, and I think the other fellow just blinked.\"" },
-     { choice: "Khrushchev offers: missiles out of Cuba if America promises not to invade, and quietly takes its missiles out of Turkey.", opts: [
-       { t: "Accept the deal", s: "This is what Kennedy did on 28 October 1962.", go: "deal", wise: 1 },
-       { t: "Demand more", s: "Push for a better deal with an air strike.", go: "air" } ] },
+     { say: "Two letters come from Moscow. The first is warm and offers a deal. The second is hard and asks for more.", who: "STATE" },
+     { choice: "Which letter do you answer?", adv: [["ROBERT KENNEDY", "Answer the first one, and settle the rest quietly."], ["GENERAL", "Two letters means they are in a muddle. Push harder."]], opts: [
+       { t: "Answer the first letter", s: "No invasion if the missiles go. Turkey is settled in private.", go: "deal", m: [-18, 15], wise: 1 },
+       { t: "Wait and say nothing", s: "Let the quarantine do its work.", go: "wait", m: [12, -4] },
+       { t: "Answer with an air strike", s: "Push for a better deal.", go: "air", m: [24, -20] } ] },
+     { lab: "wait" }, { wait: 2 },
+     { say: "Work on the missile sites speeds up. They are ready to fire.", who: "CIA" },
+     { choice: "Time has made it harder. Now the missiles really work.", adv: [["GENERAL", "This is the last chance to hit them."], ["AMBASSADOR", "The deal is still on the table. It just costs more."]], opts: [
+       { t: "Take the deal late", s: "It costs you more than it would have done.", go: "late", m: [-10, 5], wise: 1 },
+       { t: "Air strike on Cuba", s: "Against sites that can shoot back.", go: "air", m: [25, -20] } ] },
+     { lab: "late" }, { def: 3 },
+     { say: "Both sides agree, after a dreadful week. The missiles go home.", who: "STATE" },
+     { end: "truce", id: "late", why: "A blockade buys time, but only if you use it to talk. Waiting in silence nearly wasted it." },
      { lab: "deal" },
      { say: "Deal agreed. The missiles are taken out of Cuba and shipped home.", who: "STATE" },
+     { note: "<b>Real history:</b> this is what Kennedy did. He answered the friendlier letter and ignored the other. His brother told the Soviet ambassador in private that the missiles in Turkey would go too." },
      { fx: "standdown" },
-     { end: "peace", why: "One small step gave both leaders time to think and a way to back down without losing face." },
+     { end: "peace", id: "letter", why: "One small step gave both leaders time to think and a way to back down without losing face." },
      { lab: "air" },
-     { say: "Fighter-bombers from Florida strike the missile sites in Cuba. Some missiles survive.", who: "TAC" },
+     { say: "The crews on the sites are warned to leave. Then fighter-bombers from Florida strike. Some missiles survive.", who: "TAC" },
      { launch: ["us", "jet", ["homestead"], ["cubaW"]] },
      { wf: 1 },
-     { say: "Soviet commanders in Cuba fire a surviving missile at Florida.", who: "NORAD" },
+     { say: "Soviet commanders in Cuba fire a surviving missile at an air base in Florida.", who: "NORAD" },
      { launch: ["su", "mrbm", ["cubaE"], ["homestead"]] },
      { wf: 1 },
-     { choice: "The ladder is climbing fast.", opts: [
-       { t: "Stop and talk now", s: "Painful, but the war can still end here.", go: "halt", wise: 1 },
-       { t: "Climb another step", s: "Hit Soviet forces in Europe.", go: "climb" } ] },
+     { choice: "The ladder is climbing fast.", adv: [["GENERAL", "They hit us. We must hit back, one step harder."], ["AMBASSADOR", "Every step has made the next one easier. Stop on this one."]], opts: [
+       { t: "Stop and talk now", s: "Painful, but the war can still end here.", go: "halt", m: [-20, 5], wise: 1 },
+       { t: "Climb another step", s: "Hit Soviet forces in Europe.", go: "climb", m: [25, -20] } ] },
      { lab: "halt" }, { def: 3 },
      { say: "Both leaders hold fire and open emergency talks.", who: "STATE" },
-     { end: "close", why: "The ladder let you stop part way up. But every step made the next one easier to take." },
+     { end: "brink", id: "halt", why: "The ladder let you stop part way up, one rung from the top. Two bases are gone, and every step made the next one easier to take." },
      { lab: "climb" },
      { say: "The Soviets answer in Europe. The Jupiter missiles in Turkey are hit.", who: "EUCOM" },
      { launch: ["su", "mrbm", ["kiev"], ["jupiter", "vforce"]] },
@@ -262,7 +346,7 @@ var PLANS = [
      { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "bomber", US_BOMB, SU_CITY] },
      { wait: 3 },
      { launch: ["su", "icbm", SU_ICBM, cat(US_CITY, ["omaha"])] }, { launch: ["su", "slbm", SU_SUB, ["malmstrom", "castle", "loring"]] },
-     { wf: 1 }, { end: "war", why: "Flexible Response gives you steps, but a ladder goes up as easily as down." }
+     { wf: 1 }, { end: "war", id: "top", why: "Flexible Response gives you steps, but a ladder goes up as easily as down." }
    ]); } },
  { id: "mad", name: "Mutual Assured Destruction", year: "1964 onwards", who: "Robert McNamara (the nickname MAD came in 1969)", ic: "⚖️",
    idea: "Both sides keep enough hidden forces to destroy the other even after being hit first, so nobody dares to start.",
@@ -272,29 +356,46 @@ var PLANS = [
      { say: "THE LATE 1960s. Both sides now have missiles in hidden submarines.", who: "JCS" },
      { fx: "subs" }, { fx: "orbits" },
      { say: "A general has a plan: a perfect surprise first strike to win the war in one go.", who: "JCS" },
-     { choice: "Strike first?", opts: [
+     { choice: "Strike first?", adv: [["GENERAL", "We can hit every silo and every runway on the list."], ["ADMIRAL", "I cannot tell you where all their submarines are. Nobody can."]], opts: [
        { t: "Yes, strike first", s: "Hit every silo and bomber base they have.", go: "fs" },
-       { t: "No: they would still fire back", s: "Their submarines cannot all be found.", go: "hold", wise: 1 } ] },
+       { t: "No: they would still fire back", s: "Their submarines cannot all be found.", go: "hold", m: [-8, 6], wise: 1 } ] },
      { lab: "hold" },
      { say: "Your own submarines are safe too, so Moscow has exactly the same problem. Nobody can win by going first.", who: "SAC" },
      { note: "<b>How it really worked:</b> this is deterrence. Each side stays safe because starting a war would be suicide for whoever starts it." },
-     { choice: "Moscow offers a treaty to limit missiles.", opts: [
-       { t: "Sign it", s: "Like the SALT I treaty of 1972.", go: "sign", wise: 1 },
-       { t: "Build more missiles instead", s: "Try to get ahead.", go: "race" } ] },
+     { choice: "Engineers say they could build a shield to shoot down missiles.", adv: [["ENGINEER", "It might stop some of them. It would cost a fortune."], ["SCIENTIST", "If they think a shield will save us, they will build more missiles to beat it."]], opts: [
+       { t: "Offer to limit shields and missiles", s: "Like the treaties both sides signed in 1972.", go: "sign", m: [-15, 18], wise: 1 },
+       { t: "Build the shield", s: "And more missiles to go with it.", go: "race", m: [15, -12] } ] },
      { lab: "sign" },
+     { say: "Moscow is interested, but asks how you will know that nobody cheats.", who: "STATE" },
+     { choice: "How do you check?", adv: [["GENERAL", "We cannot trust a promise."], ["SCIENTIST", "We do not need to. Satellites can count silos from space."]], opts: [
+       { t: "Agree to let satellites count", s: "Neither side will hide silos or blind the cameras.", go: "both", m: [-15, 15], wise: 1 },
+       { t: "Demand to search every base", s: "They will never say yes to that.", go: "race", m: [10, -10] } ] },
+     { lab: "both" },
      { say: "Both sides sign. Missile numbers are capped and the hotline stays busy.", who: "STATE" },
      { fx: "standdown" },
-     { end: "peace", why: "MAD sounds mad, but because nobody could win, nobody started." },
+     { end: "peace", id: "signed", why: "MAD sounds mad, but because nobody could win, nobody started. Then both sides agreed to stop adding more." },
      { lab: "race" },
      { say: "Moscow builds more too. Both sides spend a fortune and neither is any safer.", who: "CIA" },
-     { end: "close", why: "An arms race: no war, but more weapons, more cost and more chances for an accident." },
+     { say: "Years go by. One night a computer shouts: MISSILE LAUNCH. Then five of them.", who: "NORAD" }, { fx: "blips" }, { def: 2 },
+     { choice: "The machine is certain. Your orders say to fire back at once.", time: 45, late: "wait5", adv: [["COMPUTER", "Reliability of information: highest."], ["DUTY OFFICER", "Nobody starts a war with five missiles. It does not make sense."]], opts: [
+       { t: "Trust the computer", s: "Launch before they land.", go: "fs2" },
+       { t: "Call it a false alarm", s: "Wait, and hope you are right.", go: "wait5", wise: 1 } ] },
+     { lab: "wait5" }, { wait: 2 }, { fx: "noblips" },
+     { say: "Nothing lands. It was sunlight shining on high clouds.", who: "NORAD" },
+     { note: "<b>Real history:</b> on 26 September 1983 this happened on the other side. Soviet officer Stanislav Petrov decided that the warning was false, and he was right." }, { def: 4 },
+     { end: "close", id: "race", why: "An arms race: no war, but more weapons, more cost, and one night when everything hung on one calm person." },
+     { lab: "fs2" }, { def: 1 },
+     { say: "Everything is launched, at an attack that was never there.", who: "SAC" },
+     { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "slbm", US_SUB, SU_CITY] }, { wait: 4 },
+     { launch: ["su", "icbm", SU_ICBM, US_CITY] }, { launch: ["su", "slbm", SU_SUB, ["omaha", "malmstrom", "warren", "castle"]] },
+     { wf: 1 }, { end: "war", id: "machine", why: "The alarm was false. Hair triggers leave no time to find out." },
      { lab: "fs" }, { def: 1 },
      { say: "Surprise first strike launched at every Soviet silo and bomber base.", who: "SAC" },
      { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "slbm", US_SUB, ["severo", "olenya", "ukrainka"]] },
      { wf: 1 },
      { say: "Their silos and bases are hit. But their submarines were hidden at sea, and they fire.", who: "NORAD" },
      { launch: ["su", "slbm", SU_SUB, cat(US_CITY, ["omaha", "malmstrom"])] },
-     { wf: 1 }, { end: "war", why: "Even a \"perfect\" first strike could not find the submarines. That is why it was called ASSURED destruction." }
+     { wf: 1 }, { end: "war", id: "first", why: "Even a \"perfect\" first strike could not find the submarines. That is why it was called ASSURED destruction." }
    ]; } },
  { id: "su", name: "The Soviet View", year: "1962", who: "Marshal Vasily Sokolovsky's book Military Strategy", ic: "☭",
    idea: "If war is coming, strike first and hard with rockets, then fight on to win.",
@@ -304,32 +405,51 @@ var PLANS = [
      { say: "YOU COMMAND THE SOVIET ROCKET FORCES. 27 OCTOBER 1962.", who: "MOSCOW" },
      { say: "You have far fewer long-range rockets than America. That is why the missiles went to Cuba.", who: "MOSCOW" },
      { fx: "orbits" }, { def: 2 },
+     { say: "Your general in Cuba asks: if the Americans land, may he use his short-range nuclear rockets on his own?", who: "HAVANA" },
+     { choice: "He is far away, and the radio link is slow.", adv: [["MARSHAL", "He may have no time to ask. Trust your general."], ["DIPLOMAT", "One frightened man on a beach must not be able to start a world war."]], opts: [
+       { t: "Only Moscow may decide", s: "Nothing nuclear without a direct order.", go: "no", m: [-10, 6], wise: 1 },
+       { t: "Let him decide", s: "He knows what is happening on the ground.", go: "yes", m: [22, -10] } ] },
+     { lab: "no" },
+     { note: "<b>Real history:</b> on 27 October 1962 Moscow sent exactly this order to General Pliyev in Cuba: no nuclear weapons without permission from Moscow." }, { go: "sub" },
+     { lab: "yes" },
+     { say: "The general moves his rockets close to the beaches. American planes photograph everything.", who: "HAVANA" },
+     { lab: "sub" }, { fx: "subs" },
      { say: "US Navy ships are dropping practice depth charges on submarine B-59 to make it come up.", who: "FLEET" },
-     { choice: "B-59's captain thinks war has started and wants to fire its nuclear torpedo. All three senior officers must agree.", opts: [
+     { choice: "B-59's captain thinks war has started and wants to fire its nuclear torpedo. All three senior officers must agree.", time: 45, late: "surf", adv: [["CAPTAIN", "It is war up there! We will not disgrace the fleet."], ["ARKHIPOV", "These are signals, not attacks. Come up and ask."]], opts: [
        { t: "Agree: fire", s: "Follow the captain.", go: "war" },
-       { t: "Say no, like Arkhipov", s: "Come up to the surface instead.", go: "surf", wise: 1 } ] },
+       { t: "Say no, like Arkhipov", s: "Come up to the surface instead.", go: "surf", m: [-10, 8], wise: 1 } ] },
      { lab: "surf" },
      { say: "B-59 comes up to the surface and turns for home. War has NOT started.", who: "FLEET" },
      { note: "<b>Real history:</b> this happened on 27 October 1962. Vasili Arkhipov's \"no\" is often called the moment that saved the world." },
-     { choice: "Kennedy offers a deal: Soviet missiles out of Cuba, no invasion of Cuba, US missiles out of Turkey.", opts: [
-       { t: "Accept the deal", s: "Khrushchev did, on 28 October 1962.", go: "deal", wise: 1 },
+     { choice: "Kennedy offers a deal: Soviet missiles out of Cuba, no invasion of Cuba. US missiles leave Turkey too, but he can only promise that in secret.", adv: [["MARSHAL", "A secret promise is worth nothing. Make him say it."], ["DIPLOMAT", "Cuba is safe and the Turkish missiles go. That is a good day's work."]], opts: [
+       { t: "Accept the deal", s: "Khrushchev did, on 28 October 1962.", go: "deal", m: [-20, 15], wise: 1 },
+       { t: "Demand it in public", s: "Refuse until he admits it to the world.", go: "loud", m: [14, -10] },
        { t: "Strike first", s: "Fire the rockets before America does.", go: "war" } ] },
+     { lab: "loud" }, { wait: 2 },
+     { test: ["ten", 80], go: "edge" },
+     { say: "Kennedy will not say it aloud. For months the missiles and the ships both stay where they are.", who: "MOSCOW" }, { def: 3 },
+     { end: "truce", id: "loud", why: "Nobody fired, but pride kept the world on edge all winter for the sake of one sentence." },
+     { lab: "edge" },
+     { say: "American planes are seconds from striking your general's rockets when both sides pull back in fright.", who: "HAVANA" }, { def: 3 },
+     { end: "brink", id: "edge", why: "The rockets on the beach made every hour more dangerous. You let go of a decision that only you should make." },
      { lab: "deal" },
      { say: "Radio Moscow announces the missiles will come home from Cuba.", who: "MOSCOW" },
      { fx: "standdown" },
-     { end: "peace", why: "The strongest move in 1962 was the one that stopped the war." },
+     { end: "peace", id: "radio", why: "The strongest move in 1962 was the one that stopped the war." },
      { lab: "war" }, { def: 1 },
      { say: "Rockets away. Torpedo fired at the US Navy ships.", who: "MOSCOW" },
      { launch: ["su", "icbm", SU_ICBM, ["washington", "newyork", "omaha"]] }, { launch: ["su", "mrbm", CUBA, ["homestead", "barksdale", "chicago"]] }, { launch: ["su", "bomber", SU_BOMB, ["london", "paris", "vforce", "holyloch", "jupiter"]] },
      { wait: 4 },
      { say: "America's much bigger force fires back.", who: "MOSCOW" },
      { launch: ["us", "icbm", US_ICBM, SU_MIL] }, { launch: ["us", "bomber", US_BOMB, SU_CITY] }, { launch: ["us", "slbm", US_SUB, ["severo", "ukrainka", "olenya"]] },
-     { wf: 1 }, { end: "war", why: "Striking first did not stop the other side striking back. With fewer rockets, the USSR would have been hit hardest of all." }
+     { wf: 1 }, { end: "war", id: "first", why: "Striking first did not stop the other side striking back. With fewer rockets, the USSR would have been hit hardest of all." }
    ]; } }
 ];
 var ENDS = {
   peace:   { h: "PEACE KEPT", cls: "win", stars: 3, pts: 1000 },
+  truce:   { h: "AN UNEASY TRUCE", cls: "win", stars: 2, pts: 750 },
   close:   { h: "CLOSE CALL", cls: "win", stars: 2, pts: 650 },
+  brink:   { h: "STOPPED AT THE BRINK", cls: "win", stars: 1, pts: 500 },
   limited: { h: "THE WAR STOPPED, BUT...", cls: "lose", stars: 1, pts: 350 },
   war:     { h: "NOBODY WON", cls: "lose", stars: 0, pts: 150 }
 };
@@ -348,29 +468,35 @@ function tick() { tone(1800 + Math.random() * 400, 0.025, 0.018, "square"); }
 function alarm() { tone(660, 0.18, 0.05, "square"); setTimeout(function () { tone(880, 0.18, 0.05, "square"); }, 200); }
 
 /* ======================= plotting board (canvas) ======================= */
-var BS = TOUCH ? 768 : 1024, CX = BS / 2, CY = BS / 2, R = BS * 0.47, LON0 = -100, LATMIN = -5;
+var BS = TOUCH ? 768 : 1280, CX = BS / 2, CY = BS / 2, R = BS * 0.47, LON0 = -100, LATMIN = -5;
 function proj(lon, lat) { var r = (90 - lat) / (90 - LATMIN) * R, a = (lon - LON0) * D2R; return [CX + r * Math.sin(a), CY + r * Math.cos(a)]; }
 function pp(id) { var p = PL[id]; return proj(p.lon, p.lat); }
 var board = document.createElement("canvas"); board.width = board.height = BS;
 var bx = board.getContext("2d");
 var base = document.createElement("canvas"); base.width = base.height = BS;
 function poly(x, arr) { x.beginPath(); for (var i = 0; i < arr.length; i += 2) { var q = proj(arr[i], arr[i + 1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); } x.closePath(); }
+// coastlines are traced through the midpoints, so the rough outlines read as smooth curves
+function coast(x, arr) { var P = [], n = arr.length / 2, i; for (i = 0; i < n; i++) P.push(proj(arr[i * 2], arr[i * 2 + 1])); x.beginPath(); for (i = 0; i < n; i++) { var a = P[i], b = P[(i + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (i) x.quadraticCurveTo(a[0], a[1], m[0], m[1]); else x.moveTo(m[0], m[1]); } var a0 = P[0], b0 = P[1]; x.quadraticCurveTo(a0[0], a0[1], (a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2); x.closePath(); }
 function drawBase() {
   var x = base.getContext("2d"), k = BS / 1024;
-  x.fillStyle = "#05090f"; x.fillRect(0, 0, BS, BS);
+  x.fillStyle = "#04080d"; x.fillRect(0, 0, BS, BS); x.strokeStyle = "rgba(120,170,210,.07)"; x.lineWidth = 1; for (var gi = 0; gi < 32; gi++) { x.beginPath(); x.moveTo(gi * BS / 32, 0); x.lineTo(gi * BS / 32, BS); x.moveTo(0, gi * BS / 32); x.lineTo(BS, gi * BS / 32); x.stroke(); }
   var g = x.createRadialGradient(CX, CY, 10, CX, CY, R); g.addColorStop(0, "#0d2233"); g.addColorStop(1, "#081521");
   x.save(); x.beginPath(); x.arc(CX, CY, R, 0, TAU); x.fillStyle = g; x.fill(); x.clip();
   // graticule
-  x.strokeStyle = "rgba(120,190,255,.13)"; x.lineWidth = 1 * k;
+  x.strokeStyle = "rgba(120,190,255,.17)"; x.lineWidth = 1 * k;
   for (var lat = 75; lat > LATMIN; lat -= 15) { x.beginPath(); x.arc(CX, CY, (90 - lat) / (90 - LATMIN) * R, 0, TAU); x.stroke(); }
   for (var lon = 0; lon < 360; lon += 30) { var a = proj(lon, 90), b = proj(lon, LATMIN); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-  // land
-  x.fillStyle = "#123b33"; x.strokeStyle = "#57d6a8"; x.lineWidth = 1.6 * k; x.lineJoin = "round";
-  LAND.forEach(function (l) { poly(x, l); x.fill(); x.stroke(); });
-  x.fillStyle = "#0b1d2b"; WATER.forEach(function (l) { poly(x, l); x.fill(); x.stroke(); });
+  // the land: a glow outside the coast, a dark green glass fill with hatching, and a bright inner line
+  x.lineJoin = "round"; var hatch = document.createElement("canvas"); hatch.width = hatch.height = 8; var hx = hatch.getContext("2d"); hx.strokeStyle = "rgba(110,255,200,.10)"; hx.lineWidth = 1; hx.beginPath(); hx.moveTo(0, 8); hx.lineTo(8, 0); hx.stroke(); var hp = x.createPattern(hatch, "repeat");
+  LAND.forEach(function (l) { coast(x, l); [[13, 0.05], [8, 0.08], [4, 0.16]].forEach(function (q) { x.strokeStyle = "rgba(70,225,180," + q[1] + ")"; x.lineWidth = q[0] * k; x.stroke(); }); });
+  LAND.forEach(function (l) { coast(x, l); var lg = x.createRadialGradient(CX, CY, 0, CX, CY, R); lg.addColorStop(0, "#1a4d45"); lg.addColorStop(1, "#0c2f2c"); x.fillStyle = lg; x.fill(); x.fillStyle = hp; x.fill(); x.strokeStyle = "#6fe6bd"; x.lineWidth = 1.7 * k; x.stroke(); });
+  WATER.forEach(function (l) { coast(x, l); x.fillStyle = "#0a1a28"; x.fill(); x.strokeStyle = "rgba(111,230,189,.7)"; x.lineWidth = 1.2 * k; x.stroke(); });
+  // smudges and old chinagraph marks on the glass
+  for (var sm = 0; sm < 26; sm++) { var sx = Math.random() * BS, sy = Math.random() * BS, sr = (30 + Math.random() * 110) * k, sgd = x.createRadialGradient(sx, sy, 0, sx, sy, sr); sgd.addColorStop(0, "rgba(170,210,230,.022)"); sgd.addColorStop(1, "rgba(170,210,230,0)"); x.fillStyle = sgd; x.fillRect(sx - sr, sy - sr, sr * 2, sr * 2); }
   // labels
   x.fillStyle = "rgba(160,230,200,.5)"; x.font = "bold " + Math.round(17 * k) + "px 'Courier New',monospace"; x.textAlign = "center";
-  [["UNITED STATES", -100, 40], ["CANADA", -105, 58], ["U.S.S.R.", 70, 60], ["EUROPE", 15, 48], ["CHINA", 102, 34], ["GREENLAND", -42, 74], ["ARCTIC OCEAN", 0, 85], ["ATLANTIC", -40, 35], ["PACIFIC", -165, 35]].forEach(function (L) { var q = proj(L[1], L[2]); x.fillText(L[0], q[0], q[1]); });
+  [["UNITED STATES", -100, 40], ["CANADA", -105, 58], ["U.S.S.R.", 70, 60], ["EUROPE", 15, 48], ["CHINA", 102, 34], ["GREENLAND", -42, 74], ["ARCTIC OCEAN", 0, 85], ["ATLANTIC", -40, 35], ["PACIFIC", -165, 35]].forEach(function (L) { var q = proj(L[1], L[2]); x.fillText(L[0].split("").join("\u200a"), q[0], q[1]); });
+  x.fillStyle = "rgba(140,190,230,.45)"; x.font = Math.round(9 * k) + "px 'Courier New',monospace"; for (var gl = 60; gl >= 15; gl -= 15) { var gq = proj(-30, gl); x.fillText(gl + "N", gq[0], gq[1] - 3 * k); }
   x.restore();
   // rim with bearing ticks
   x.strokeStyle = "#8fb9d9"; x.lineWidth = 3 * k; x.beginPath(); x.arc(CX, CY, R, 0, TAU); x.stroke();
@@ -387,10 +513,10 @@ function drawBase() {
 var W = null;
 function newWar(plan) {
   W = { plan: plan, ops: plan ? plan.ops() : [], pc: 0, t: 0, wait: 0, wf: 0, choice: null, note: 0, over: null,
-        defcon: 5, flights: [], rings: [], hit: {}, fired: {}, fx: {}, wise: 0, path: [], speed: 1, dust: 0, lines: [] };
+        defcon: 5, flights: [], rings: [], hit: {}, fired: {}, fx: {}, wise: 0, path: [], speed: 1, dust: 0, lines: [], ten: 60, tru: 40, once: {}, left: 0 };
   W.labels = {}; W.ops.forEach(function (o, i) { if (o.lab) W.labels[o.lab] = i; });
 }
-function setDefcon(n) { W.defcon = n; var e = $("wrDefN"); if (e) e.textContent = n; $("wrDef").className = "pill d" + n; if (n <= 2) alarm(); paintSide(); }
+function setDefcon(n) { W.defcon = n; if (n <= 1 && W.ten < 96) { W.ten = 96; paintMood(); } var e = $("wrDefN"); if (e) e.textContent = n; $("wrDef").className = "pill d" + n; if (n <= 2) alarm(); paintSide(); }
 function say(text, who) {
   W.lines.push({ who: who || "", t: text, shown: 0 });
   if (W.lines.length > 4) W.lines.shift();
@@ -420,6 +546,7 @@ function landing(fl) {
 function doFx(name) {
   var f = W.fx;
   if (name === "orbits") f.orbits = 1;
+  if (name === "berlin") f.berlin = 1;
   if (name === "blips") { f.blips = W.t; alarm(); }
   if (name === "noblips") f.blips = 0;
   if (name === "quarantine") f.quar = W.t;
@@ -443,29 +570,44 @@ function runOps(dt) {
     else if (o.wf) { W.wf = 1; return; }
     else if (o.fx) doFx(o.fx);
     else if (o.note) { showNote(o.note); W.wait = 3; return; }
+    else if (o.m) mood(o.m);
+    else if (o.test) { if (W[o.test[0]] >= o.test[1]) W.pc = W.labels[o.go]; }
     else if (o.go) W.pc = W.labels[o.go];
     else if (o.lab) { /* label passed through: a branch ends at an end op before the next label */ }
     else if (o.choice) { showChoice(o); return; }
     else if (o.end) { finish(o); return; }
   }
 }
+function mood(m) { W.ten = clamp(W.ten + m[0], 0, 100); W.tru = clamp(W.tru + m[1], 0, 100); paintMood(m); paintStat(); }
+function paintMood(m) {
+  var e = $("wrMood"); if (!e || !W) return; function b(n, v, c, d) { return "<span>" + n + "</span><i><u style='width:" + v + "%;background:" + c + "'></u></i>" + (d ? "<em class='" + ((n === "TENSION") === (d > 0) ? "bad" : "good") + "'>" + (d > 0 ? "+" : "") + d + "</em>" : "<em></em>"); }
+  e.innerHTML = b("TENSION", W.ten, W.ten > 75 ? "#ff5a48" : "#ff9a50", m && m[0]) + b("TRUST", W.tru, "#8fe0ff", m && m[1]);
+}
 function showChoice(o) {
-  W.choice = o;
-  $("wrQ").textContent = o.choice;
-  var h = ""; o.opts.forEach(function (op, i) { h += '<button data-i="' + i + '"><em>' + (i + 1) + "</em><b>" + esc(op.t) + "</b><span>" + esc(op.s || "") + "</span></button>"; });
+  var opts = o.opts.filter(function (op) { return !(op.once && W.once[op.go]); });
+  W.choice = { opts: opts, o: o }; W.left = o.time || 0;
+  $("wrQ").textContent = o.choice; show2("wrTime", !!o.time); show2("wrAdvB", !!o.adv); show2("wrAdv", false);
+  $("wrAdv").innerHTML = (o.adv || []).map(function (a) { return "<p><b>" + esc(a[0]) + "</b> " + esc(a[1]) + "</p>"; }).join("");
+  var h = ""; opts.forEach(function (op, i) { h += '<button data-i="' + i + '"><em>' + (i + 1) + "</em><b>" + esc(op.t) + "</b><span>" + esc(op.s || "") + "</span></button>"; });
   $("wrOpts").innerHTML = h;
   $("wrOpts").querySelectorAll("button").forEach(function (b) { b.onclick = function () { pick(+b.dataset.i); }; });
-  $("wrChoice").classList.remove("hide");
+  show2("wrChoice", true);
   tone(520, 0.12, 0.05, "triangle"); setTimeout(function () { tone(780, 0.16, 0.05, "triangle"); }, 130);
 }
+function show2(id, on) { if (id === "wrChoice") $("wrPlay").classList.toggle("wrAsk", on); $(id).classList.toggle("hide", !on); }
 function pick(i) {
   if (!W || !W.choice) return;
   var op = W.choice.opts[i]; if (!op) return;
-  if (op.wise) W.wise++;
-  W.path.push(op.t);
-  W.choice = null; $("wrChoice").classList.add("hide");
+  if (op.wise) W.wise++; if (op.once) W.once[op.go] = 1; else W.path.push(op.t);
+  W.choice = null; show2("wrChoice", false); if (op.m) mood(op.m);
   W.pc = W.labels[op.go];
   tone(900, 0.06, 0.04, "square");
+}
+// some choices are against the clock. If nobody speaks, the crew simply waits
+function choiceClock(dt) {
+  if (!W.choice || !W.left) return; var o = W.choice.o, was = Math.ceil(W.left); W.left = Math.max(0, W.left - dt); $("wrTimeI").style.width = W.left / o.time * 100 + "%";
+  if (Math.ceil(W.left) !== was && W.left < 10) tone(980, 0.04, 0.03, "square");
+  if (W.left <= 0) { W.choice = null; W.path.push("You waited"); show2("wrChoice", false); W.pc = W.labels[o.late]; }
 }
 var noteT = 0;
 function showNote(html) { var n = $("wrNote"); n.innerHTML = "📜 " + html + '<small>tap to close</small>'; n.classList.remove("hide"); noteT = 14; }
@@ -473,15 +615,14 @@ function hideNote() { $("wrNote").classList.add("hide"); noteT = 0; }
 
 /* ======================= drawing the board each frame ======================= */
 function marker(x, kind, side, px, py, hit, glow) {
-  var k = BS / 1024, s = (kind === "city" ? 7 : 7.5) * k;
-  var col = side === "us" ? "#6aa8ff" : "#ff6a5a";
-  if (hit) { x.strokeStyle = "rgba(200,200,200,.75)"; x.lineWidth = 2 * k; x.beginPath(); x.moveTo(px - s, py - s); x.lineTo(px + s, py + s); x.moveTo(px + s, py - s); x.lineTo(px - s, py + s); x.stroke(); return; }
-  x.fillStyle = col; x.strokeStyle = glow ? "#fff" : "rgba(0,0,0,.6)"; x.lineWidth = (glow ? 2.5 : 1.2) * k;
-  x.beginPath();
-  if (kind === "city") x.arc(px, py, s * 0.8, 0, TAU);
-  else if (kind === "sub") { x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); }
+  var k = BS / 1024, s = (kind === "city" ? 6.5 : 7.5) * k, col = side === "us" ? "#7db4ff" : "#ff7a66", soft = side === "us" ? "rgba(90,160,255," : "rgba(255,95,75,";
+  if (hit) { x.strokeStyle = "rgba(170,176,182,.8)"; x.lineWidth = 2.2 * k; x.beginPath(); x.moveTo(px - s, py - s); x.lineTo(px + s, py + s); x.moveTo(px + s, py - s); x.lineTo(px - s, py + s); x.stroke(); return; }
+  x.fillStyle = soft + (glow ? ".55)" : ".16)"); x.beginPath(); x.arc(px, py, s * (glow ? 2.6 : 1.9), 0, TAU); x.fill();
+  x.strokeStyle = glow ? "#fff" : col; x.lineWidth = 1.9 * k; x.fillStyle = "rgba(5,10,16,.85)"; x.beginPath();
+  if (kind === "city") { x.arc(px, py, s * 0.85, 0, TAU); x.fill(); x.stroke(); x.fillStyle = glow ? "#fff" : col; x.beginPath(); x.arc(px, py, s * 0.4, 0, TAU); x.fill(); return; }
+  if (kind === "sub") { x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); }
   else { x.moveTo(px, py - s); x.lineTo(px + s, py + s * 0.8); x.lineTo(px - s, py + s * 0.8); x.closePath(); }
-  x.fill(); x.stroke();
+  x.fill(); x.stroke(); if (kind === "mil") { x.fillStyle = glow ? "#fff" : col; x.beginPath(); x.arc(px, py + s * 0.18, s * 0.26, 0, TAU); x.fill(); }
 }
 function flightPos(f, u) {
   var dx = f.b[0] - f.a[0], dy = f.b[1] - f.a[1], len = Math.hypot(dx, dy) || 1;
@@ -495,8 +636,8 @@ function drawBoard() {
   // radar sweep
   var sa = (performance.now() / 1000) * 0.9;
   x.save(); x.beginPath(); x.arc(CX, CY, R, 0, TAU); x.clip();
-  var sg = x.createLinearGradient(CX, CY, CX + Math.cos(sa) * R, CY + Math.sin(sa) * R); sg.addColorStop(0, "rgba(120,255,190,.0)"); sg.addColorStop(1, "rgba(120,255,190,.22)");
-  x.strokeStyle = sg; x.lineWidth = 3 * k; x.beginPath(); x.moveTo(CX, CY); x.lineTo(CX + Math.cos(sa) * R, CY + Math.sin(sa) * R); x.stroke();
+  for (var sw = 0; sw < 14; sw++) { x.fillStyle = "rgba(110,255,190," + 0.05 * (1 - sw / 14) + ")"; x.beginPath(); x.moveTo(CX, CY); x.arc(CX, CY, R, sa - (sw + 1) * 0.035, sa - sw * 0.035); x.fill(); }
+  x.strokeStyle = "rgba(150,255,210,.35)"; x.lineWidth = 2 * k; x.beginPath(); x.moveTo(CX, CY); x.lineTo(CX + Math.cos(sa) * R, CY + Math.sin(sa) * R); x.stroke();
   if (W) {
     var f = W.fx;
     // dust: the sky greying over after a big war (abstract)
@@ -504,9 +645,11 @@ function drawBoard() {
     // airborne alert orbits
     if (f.orbits) [[-45, 73], [18, 37], [-160, 62]].forEach(function (o, i) { var q = proj(o[0], o[1]); x.strokeStyle = "rgba(106,168,255,.45)"; x.setLineDash([5 * k, 5 * k]); x.lineWidth = 1.5 * k; x.beginPath(); x.ellipse(q[0], q[1], 24 * k, 12 * k, i, 0, TAU); x.stroke(); x.setLineDash([]); var an = t * 0.9 + i * 2; plane(x, q[0] + Math.cos(an) * 24 * k, q[1] + Math.sin(an) * 12 * k, an + Math.PI / 2, "#6aa8ff"); });
     // quarantine line around Cuba
-    if (f.quar) { var c = proj(-79, 22.5), qr = Math.min(1, (W.t - f.quar) / 2) * 52 * k; x.strokeStyle = "#ffcb3d"; x.setLineDash([8 * k, 6 * k]); x.lineWidth = 2.5 * k; x.beginPath(); x.arc(c[0], c[1], qr, 0, TAU); x.stroke(); x.setLineDash([]); x.fillStyle = "#ffcb3d"; x.font = "bold " + Math.round(13 * k) + "px 'Courier New',monospace"; x.textAlign = "center"; x.fillText("QUARANTINE", c[0], c[1] - qr - 6 * k); }
+    if (f.quar) { var c = proj(-79, 22.5), qr = Math.min(1, (W.t - f.quar) / 2) * 52 * k; x.strokeStyle = "#ffcb3d"; x.setLineDash([8 * k, 6 * k]); x.lineWidth = 2.5 * k; x.beginPath(); x.arc(c[0], c[1], qr, 0, TAU); x.stroke(); x.setLineDash([]); x.fillStyle = "#ffcb3d"; x.font = "bold " + Math.round(13 * k) + "px 'Courier New',monospace"; x.textAlign = "center"; tagText(x, "QUARANTINE", c[0], c[1] - qr - 6 * k, "#ffcb3d", 13); }
     // Soviet ships heading for Cuba (and turning back)
     if (f.ships) { var st = proj(-25, 38), en = proj(-66, 25); for (var s = 0; s < 3; s++) { var u = clamp((W.t - f.ships) / 6 - s * 0.05, 0, 0.82); if (f.shipsBack) u = Math.max(0, 0.82 - (W.t - f.shipsBack) / 6); var sx = lerp(st[0], en[0], u) + s * 9 * k, sy = lerp(st[1], en[1], u) + s * 7 * k; x.fillStyle = "#ff6a5a"; x.beginPath(); x.ellipse(sx, sy, 7 * k, 3 * k, 0.3, 0, TAU); x.fill(); } }
+    // the line at Berlin
+    if (f.berlin) { var bn = proj(13.4, 52.5), bp = 0.5 + 0.5 * Math.sin(t * 4); x.strokeStyle = "rgba(255,203,61," + (0.5 + bp * 0.5) + ")"; x.lineWidth = 2 * k; x.beginPath(); x.arc(bn[0], bn[1], (10 + bp * 5) * k, 0, TAU); x.stroke(); tagText(x, "BERLIN", bn[0], bn[1] + 30 * k, "#ffcb3d", 13); }
     // incoming radar blips (the false alarm)
     if (f.blips) { for (var bI = 0; bI < 9; bI++) { var bq = proj(-60 + bI * 9 + Math.sin(bI) * 4, 82 - (bI % 3) * 2 - ((W.t - f.blips) * 0.8) % 6); if ((t * 3 + bI) % 2 < 1.4) { x.fillStyle = "#ff3b2f"; x.beginPath(); x.arc(bq[0], bq[1], 4 * k, 0, TAU); x.fill(); } } }
   }
@@ -522,28 +665,32 @@ function drawBoard() {
       if (W.t < fl.t0) return;
       var u = fl.back ? Math.max(0, fl.bu - (W.t - fl.bt) / 6) : fl.u;
       var col = fl.side === "us" ? "rgba(106,168,255," : "rgba(255,106,90,";
-      x.strokeStyle = col + (fl.u >= 1 ? ".25)" : ".75)"); x.lineWidth = (fl.kind === "bomber" ? 1.6 : 2) * k;
-      if (fl.kind === "bomber" || fl.kind === "jet") x.setLineDash([6 * k, 5 * k]);
-      x.beginPath(); for (var i = 0; i <= 20; i++) { var pq = flightPos(fl, u * i / 20); if (i) x.lineTo(pq[0], pq[1]); else x.moveTo(pq[0], pq[1]); } x.stroke(); x.setLineDash([]);
+ if (!fl.pts) { fl.pts = []; for (var i = 0; i <= 28; i++) fl.pts.push(flightPos(fl, i / 28)); }
+      var air = fl.kind === "bomber" || fl.kind === "jet", done = fl.u >= 1, n = Math.max(1, Math.ceil(u * 28));
+      x.lineCap = "round"; if (air) x.setLineDash([6 * k, 6 * k]);
+      for (var pass = done ? 1 : 0; pass < 2; pass++) { x.strokeStyle = col + (done ? ".22)" : pass ? ".85)" : ".16)"); x.lineWidth = (pass ? (air ? 1.6 : 2) : 7) * k; x.beginPath(); for (i = 0; i <= n; i++) { var pq = i === n ? flightPos(fl, u) : fl.pts[i]; if (i) x.lineTo(pq[0], pq[1]); else x.moveTo(pq[0], pq[1]); } x.stroke(); }
+      x.setLineDash([]); x.lineCap = "butt";
       if (fl.u < 1 && u > 0) { var hp = flightPos(fl, u), hp2 = flightPos(fl, Math.max(0, u - 0.02)), ang = Math.atan2(hp[1] - hp2[1], hp[0] - hp2[0]) + Math.PI / 2;
-        if (fl.kind === "bomber" || fl.kind === "jet") plane(x, hp[0], hp[1], fl.back ? ang + Math.PI : ang, fl.side === "us" ? "#9cc6ff" : "#ff9a8a");
-        else { x.fillStyle = "#fff"; x.beginPath(); x.arc(hp[0], hp[1], 3.2 * k, 0, TAU); x.fill(); x.fillStyle = col + ".5)"; x.beginPath(); x.arc(hp[0], hp[1], 7 * k, 0, TAU); x.fill(); } }
+        if (air) plane(x, hp[0], hp[1], fl.back ? ang + Math.PI : ang, fl.side === "us" ? "#b4d5ff" : "#ffb0a2");
+        else { x.fillStyle = col + ".25)"; x.beginPath(); x.arc(hp[0], hp[1], 11 * k, 0, TAU); x.fill(); x.fillStyle = col + ".6)"; x.beginPath(); x.arc(hp[0], hp[1], 5.5 * k, 0, TAU); x.fill(); x.fillStyle = "#fff"; x.beginPath(); x.arc(hp[0], hp[1], 2.8 * k, 0, TAU); x.fill(); }
+        var tq = fl.b, tp = (t * 1.4 + fl.b[0]) % 1; x.strokeStyle = col + 0.5 * (1 - tp) + ")"; x.lineWidth = 1.5 * k; x.beginPath(); x.arc(tq[0], tq[1], (18 - tp * 8) * k, 0, TAU); x.stroke(); }
     });
     // strike rings: a white flash that becomes a grey ring
     W.rings.forEach(function (r) {
-      var a = Math.min(1, r.t / 1.2), rad = (6 + a * 22) * k;
-      if (r.t < 0.5) { x.fillStyle = "rgba(255,250,220," + (1 - r.t * 2) + ")"; x.beginPath(); x.arc(r.x, r.y, (4 + r.t * 40) * k, 0, TAU); x.fill(); }
-      x.strokeStyle = "rgba(255,210,120," + (1 - a) * 0.9 + ")"; x.lineWidth = 3 * k; x.beginPath(); x.arc(r.x, r.y, rad, 0, TAU); x.stroke();
-      x.strokeStyle = "rgba(190,190,190,.35)"; x.lineWidth = 1.5 * k; x.beginPath(); x.arc(r.x, r.y, 14 * k, 0, TAU); x.stroke();
+      var a = Math.min(1, r.t / 1.6), e2 = 1 - (1 - a) * (1 - a);
+      if (r.t < 0.7) { var fg = x.createRadialGradient(r.x, r.y, 0, r.x, r.y, (14 + r.t * 50) * k); fg.addColorStop(0, "rgba(255,252,235," + (1 - r.t / 0.7) + ")"); fg.addColorStop(1, "rgba(255,190,110,0)"); x.fillStyle = fg; x.beginPath(); x.arc(r.x, r.y, (14 + r.t * 50) * k, 0, TAU); x.fill(); }
+      if (a < 1) for (var q2 = 0; q2 < 2; q2++) { x.strokeStyle = "rgba(255,205,120," + (1 - a) * (q2 ? 0.45 : 0.9) + ")"; x.lineWidth = (q2 ? 1.5 : 3) * k; x.beginPath(); x.arc(r.x, r.y, (6 + e2 * (q2 ? 38 : 24)) * k, 0, TAU); x.stroke(); }
+      x.fillStyle = "rgba(150,150,156,.10)"; x.beginPath(); x.arc(r.x, r.y, 15 * k, 0, TAU); x.fill(); x.strokeStyle = "rgba(190,190,196,.32)"; x.lineWidth = 1.3 * k; x.stroke();
     });
-    if (W.fx.stand) { var sa2 = Math.min(1, (W.t - W.fx.stand) / 1.5); x.fillStyle = "rgba(70,211,111," + sa2 * 0.9 + ")"; x.font = Math.round(64 * k) + "px 'Black Ops One','Arial Black',sans-serif"; x.textAlign = "center"; x.fillText("STAND DOWN", CX, CY + 22 * k); }
-    if (W.over === "war") { x.fillStyle = "rgba(255,120,100,.9)"; x.font = Math.round(50 * k) + "px 'Black Ops One','Arial Black',sans-serif"; x.textAlign = "center"; x.fillText("ALL PLANS CARRIED OUT", CX, CY + 18 * k); }
+    if (W.fx.stand) { var sa2 = Math.min(1, (W.t - W.fx.stand) / 1.5); x.fillStyle = "rgba(4,16,10," + sa2 * 0.6 + ")"; x.fillRect(CX - R, CY - 44 * k, R * 2, 90 * k); x.fillStyle = "rgba(110,235,150," + sa2 + ")"; x.font = Math.round(64 * k) + "px 'Black Ops One','Arial Black',sans-serif"; x.textAlign = "center"; x.fillText("STAND DOWN", CX, CY + 22 * k); }
+    if (W.over === "war") { x.fillStyle = "rgba(20,5,4,.65)"; x.fillRect(CX - R, CY - 36 * k, R * 2, 76 * k); x.fillStyle = "rgba(255,130,110,.95)"; x.font = Math.round(50 * k) + "px 'Black Ops One','Arial Black',sans-serif"; x.textAlign = "center"; x.fillText("ALL PLANS CARRIED OUT", CX, CY + 18 * k); }
   }
   x.restore();
   // clock in the corner
   if (W && W.plan) { x.fillStyle = "#ffcb3d"; x.font = "bold " + Math.round(20 * k) + "px 'Courier New',monospace"; x.textAlign = "right"; x.fillText(clockTxt(), BS - 14 * k, 70 * k); }
 }
-function plane(x, px, py, ang, col) { var k = BS / 1024; x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = col; x.beginPath(); x.moveTo(0, -8 * k); x.lineTo(7 * k, 5 * k); x.lineTo(0, 2 * k); x.lineTo(-7 * k, 5 * k); x.closePath(); x.fill(); x.restore(); }
+function tagText(x, t, px, py, c, sz) { var k = BS / 1024; x.font = "bold " + Math.round(sz * k) + "px 'Courier New',monospace"; x.textAlign = "center"; var w = x.measureText(t).width; x.fillStyle = "rgba(4,9,14,.75)"; x.fillRect(px - w / 2 - 4 * k, py - sz * 0.85 * k, w + 8 * k, sz * 1.25 * k); x.fillStyle = c; x.fillText(t, px, py); }
+function plane(x, px, py, ang, col) { var k = BS / 1024; x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = col; x.beginPath(); x.moveTo(0, -10 * k); x.lineTo(1.6 * k, -4 * k); x.lineTo(9.5 * k, 3.5 * k); x.lineTo(9.5 * k, 5.4 * k); x.lineTo(1.5 * k, 2.2 * k); x.lineTo(1.2 * k, 6.5 * k); x.lineTo(4 * k, 9 * k); x.lineTo(-4 * k, 9 * k); x.lineTo(-1.2 * k, 6.5 * k); x.lineTo(-1.5 * k, 2.2 * k); x.lineTo(-9.5 * k, 5.4 * k); x.lineTo(-9.5 * k, 3.5 * k); x.lineTo(-1.6 * k, -4 * k); x.closePath(); x.fill(); x.restore(); }
 function clockTxt() { var m = Math.floor(W.t * 4), h = Math.floor(m / 60); return "H+" + (h < 10 ? "0" : "") + h + ":" + ((m % 60) < 10 ? "0" : "") + (m % 60); }
 
 /* ======================= side status boards ======================= */
@@ -554,62 +701,133 @@ function counts() {
   return c;
 }
 var sideTex = null, defTex = null;
+var LEAD = { 1: "WAR", 2: "ONE STEP FROM WAR", 3: "FORCES GET READY", 4: "ABOVE NORMAL WATCH", 5: "PEACETIME" };
+function glass(x, title) { var g = x.createLinearGradient(0, 0, 0, 768); g.addColorStop(0, "#0d151d"); g.addColorStop(1, "#070c11"); x.fillStyle = g; x.fillRect(0, 0, 512, 768); x.strokeStyle = "rgba(143,185,217,.08)"; x.lineWidth = 1; for (var i = 1; i < 24; i++) { x.beginPath(); x.moveTo(0, i * 32); x.lineTo(512, i * 32); x.stroke(); } x.strokeStyle = "#8fb9d9"; x.lineWidth = 4; x.strokeRect(10, 10, 492, 748); x.lineWidth = 1; x.strokeRect(17, 17, 478, 734); x.fillStyle = "#bfe0f7"; x.font = "bold 34px 'Courier New',monospace"; x.textAlign = "center"; x.fillText(title, 256, 62); x.fillStyle = "rgba(143,185,217,.5)"; x.fillRect(40, 78, 432, 2); }
 function paintSide() {
-  var x = side.getContext("2d"); x.fillStyle = "#0a0f15"; x.fillRect(0, 0, 512, 768);
-  x.strokeStyle = "#8fb9d9"; x.lineWidth = 6; x.strokeRect(8, 8, 496, 752);
-  x.fillStyle = "#8fb9d9"; x.font = "bold 34px 'Courier New',monospace"; x.textAlign = "center"; x.fillText("DEFENSE CONDITION", 256, 70);
-  var d = W ? W.defcon : 5, cols = { 1: "#ff3b2f", 2: "#ff7a2f", 3: "#ffcb3d", 4: "#46d36f", 5: "#56a8ff" };
-  for (var i = 1; i <= 5; i++) { var y = 100 + (i - 1) * 120; x.fillStyle = i === d ? cols[i] : "#1a222c"; x.fillRect(60, y, 392, 100); x.fillStyle = i === d ? "#0a0f15" : "#3a4654"; x.font = "bold 72px 'Courier New',monospace"; x.fillText(String(i), 256, y + 76); }
+  var x = side.getContext("2d"); glass(x, "DEFENCE CONDITION");
+  var d = W ? W.defcon : 5, cols = { 1: "#ff4a3a", 2: "#ff8a3f", 3: "#ffcb3d", 4: "#55dd80", 5: "#64b0ff" };
+  for (var i = 1; i <= 5; i++) { var y = 96 + (i - 1) * 120, on = i === d; if (on) { x.fillStyle = cols[i]; x.globalAlpha = 0.18; x.fillRect(34, y - 6, 444, 118); x.globalAlpha = 1; } var g = x.createLinearGradient(0, y, 0, y + 106); g.addColorStop(0, on ? "#fff2d8" : "#1b242d"); g.addColorStop(on ? 0.25 : 1, on ? cols[i] : "#121920"); x.fillStyle = g; x.fillRect(42, y, 428, 106); x.strokeStyle = on ? "#fff" : "#2b3743"; x.lineWidth = 2; x.strokeRect(42, y, 428, 106);
+    x.fillStyle = on ? "#0a0f15" : cols[i]; x.globalAlpha = on ? 1 : 0.35; x.font = "bold 82px 'Courier New',monospace"; x.textAlign = "center"; x.fillText(String(i), 98, y + 80); x.font = "bold 23px 'Courier New',monospace"; x.textAlign = "left"; var L = LEAD[i].split(" "), a = L.slice(0, Math.ceil(L.length / 2)).join(" "), b = L.slice(Math.ceil(L.length / 2)).join(" "); x.fillText(a, 160, y + (b ? 46 : 60)); x.fillText(b, 160, y + 76); x.globalAlpha = 1; }
+  x.fillStyle = "#8fb9d9"; x.font = "bold 18px 'Courier New',monospace"; x.textAlign = "center"; x.fillText("STRATEGIC AIR COMMAND", 256, 730);
   if (defTex) defTex.needsUpdate = true;
 }
 var stat = document.createElement("canvas"); stat.width = 512; stat.height = 768;
 function paintStat() {
-  var x = stat.getContext("2d"), c = counts(); x.fillStyle = "#0a0f15"; x.fillRect(0, 0, 512, 768);
-  x.strokeStyle = "#8fb9d9"; x.lineWidth = 6; x.strokeRect(8, 8, 496, 752);
-  x.fillStyle = "#8fb9d9"; x.font = "bold 34px 'Courier New',monospace"; x.textAlign = "center"; x.fillText("FORCE STATUS", 256, 70);
-  function bar(y, label, v, col) { x.fillStyle = "#c9d6e2"; x.font = "bold 28px 'Courier New',monospace"; x.textAlign = "left"; x.fillText(label, 40, y); x.fillStyle = "#1a222c"; x.fillRect(40, y + 14, 432, 40); x.fillStyle = col; x.fillRect(40, y + 14, 432 * v, 40); x.fillStyle = "#fff"; x.textAlign = "right"; x.fillText(Math.round(v * 100) + "%", 466, y + 45); }
-  bar(150, "US FORCES", 1 - c.usMil / c.usMilT, "#6aa8ff");
-  bar(270, "SOVIET FORCES", 1 - c.suMil / c.suMilT, "#ff6a5a");
-  bar(390, "CITIES SAFE", 1 - c.city / c.cityT, "#46d36f");
-  bar(510, "CLEAR SKY", 1 - (W ? W.dust : 0), "#ffcb3d");
-  x.fillStyle = "#8fb9d9"; x.font = "bold 26px 'Courier New',monospace"; x.textAlign = "center"; x.fillText(W && W.plan ? W.plan.name.toUpperCase() : "NO PLAN SELECTED", 256, 680);
+  var x = stat.getContext("2d"), c = counts(); glass(x, "WORLD STATUS");
+  function bar(y, label, v, col) { x.fillStyle = "#d6e4ef"; x.font = "bold 23px 'Courier New',monospace"; x.textAlign = "left"; x.fillText(label, 40, y); x.textAlign = "right"; x.fillStyle = col; x.fillText(Math.round(v * 100) + "%", 472, y); for (var i = 0; i < 24; i++) { x.fillStyle = i / 24 < v - 0.001 ? col : "#18212a"; x.fillRect(40 + i * 18, y + 12, 14, 32); } }
+  bar(118, "US FORCES", 1 - c.usMil / c.usMilT, "#7db4ff");
+  bar(208, "SOVIET FORCES", 1 - c.suMil / c.suMilT, "#ff7a66");
+  bar(298, "CITIES SAFE", 1 - c.city / c.cityT, "#55dd80");
+  bar(388, "CLEAR SKY", 1 - (W ? W.dust : 0), "#ffcb3d");
+  x.fillStyle = "rgba(143,185,217,.4)"; x.fillRect(40, 462, 432, 1);
+  bar(502, "TENSION", W ? W.ten / 100 : 0.3, "#ff9a50"); bar(592, "TRUST", W ? W.tru / 100 : 0.4, "#8fe0ff");
+  x.fillStyle = "#8fb9d9"; x.font = "bold 21px 'Courier New',monospace"; x.textAlign = "center"; x.fillText(W && W.plan ? W.plan.name.toUpperCase() : "NO PLAN SELECTED", 256, 716);
   if (sideTex) sideTex.needsUpdate = true;
 }
 
 /* ======================= the 3D war room ======================= */
 var R3 = null;
+/* parts are painted per vertex and baked into one mesh */
+function Bake() { this.p = []; this.n = []; this.c = []; }
+Bake.prototype.add = function (g, col, x, y, z, rx, ry, rz) {
+  var T = window.THREE; if (g.index) g = g.toNonIndexed(); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x || 0, y || 0, z || 0); if (this.M) g.applyMatrix4(this.M);
+  var P = g.attributes.position.array, N = g.attributes.normal.array, C = new T.Color(col), i; for (i = 0; i < P.length; i++) { this.p.push(P[i]); this.n.push(N[i]); } for (i = 0; i < P.length / 3; i++) this.c.push(C.r, C.g, C.b); return this;
+};
+Bake.prototype.box = function (w, h, d, col, x, y, z, rx, ry, rz) { return this.add(new window.THREE.BoxGeometry(w, h, d), col, x, y, z, rx, ry, rz); };
+Bake.prototype.mesh = function (mat) { var T = window.THREE, g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(this.n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(this.c, 3)); return new T.Mesh(g, mat); };
+function pic(w, h, f) { var c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); var t = new window.THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+/* the operators' panels: switches, scopes and lit keys, painted once and shared by every desk */
+function deskArt(x, w, h, lit) {
+  var s = 11, i; function r() { s = (s * 16807) % 2147483647; return s / 2147483647; } if (!lit) { var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#6b7c86"); g.addColorStop(1, "#4b5963"); x.fillStyle = g; x.fillRect(0, 0, w, h); } else { x.fillStyle = "#000"; x.fillRect(0, 0, w, h); }
+  function panel(a, b, c, d) { if (lit) return; x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 3; x.strokeRect(a, b, c, d); x.strokeStyle = "rgba(255,255,255,.18)"; x.lineWidth = 1; x.strokeRect(a + 3, b + 3, c - 6, d - 6); }
+  panel(8, 8, 240, 240); panel(256, 8, 300, 240); panel(564, 8, 212, 240); panel(784, 8, 232, 240);
+  // radar scope
+  x.fillStyle = lit ? "#000" : "#101416"; x.beginPath(); x.arc(128, 122, 100, 0, TAU); x.fill(); var q = x.createRadialGradient(128, 122, 5, 128, 122, 88); q.addColorStop(0, "#2fbf7a"); q.addColorStop(1, "#0a3d25"); x.fillStyle = lit ? q : "#08281a"; x.beginPath(); x.arc(128, 122, 88, 0, TAU); x.fill(); x.strokeStyle = "rgba(160,255,205,.55)"; x.lineWidth = 1.5; for (i = 1; i < 4; i++) { x.beginPath(); x.arc(128, 122, i * 28, 0, TAU); x.stroke(); } x.beginPath(); x.moveTo(40, 122); x.lineTo(216, 122); x.moveTo(128, 34); x.lineTo(128, 210); x.moveTo(128, 122); x.lineTo(186, 62); x.stroke(); x.fillStyle = "#d6ffe6"; [[92, 90], [160, 150], [150, 96]].forEach(function (b) { x.beginPath(); x.arc(b[0], b[1], 4, 0, TAU); x.fill(); });
+  // lit call keys
+  for (i = 0; i < 40; i++) { var kx = 270 + (i % 8) * 35, ky = 24 + Math.floor(i / 8) * 43, on = r() < 0.42, c = ["#ffe9b0", "#ffb347", "#8fe8a8", "#ff8472", "#9fd2ff"][Math.floor(r() * 5)]; if (!lit) { x.fillStyle = "#14181b"; x.fillRect(kx - 2, ky - 2, 30, 34); } if (!lit || on) { x.fillStyle = on ? c : "#5b6469"; x.fillRect(kx, ky, 26, 30); } }
+  // dials
+  for (i = 0; i < 4; i++) { var dx = 620 + (i % 2) * 100, dy = 66 + Math.floor(i / 2) * 104; x.fillStyle = lit ? "#6d5f40" : "#0e1012"; x.beginPath(); x.arc(dx, dy, 42, 0, TAU); x.fill(); x.fillStyle = lit ? "#9c8a60" : "#efe8d2"; x.beginPath(); x.arc(dx, dy, 37, 0, TAU); x.fill(); x.strokeStyle = "#15171a"; x.lineWidth = 2; for (var j = 0; j < 9; j++) { var a = 2.5 + j / 8 * 4.4; x.beginPath(); x.moveTo(dx + Math.cos(a) * 34, dy + Math.sin(a) * 34); x.lineTo(dx + Math.cos(a) * 27, dy + Math.sin(a) * 27); x.stroke(); } a = 2.5 + r() * 4.4; x.lineWidth = 3; x.beginPath(); x.moveTo(dx, dy); x.lineTo(dx + Math.cos(a) * 28, dy + Math.sin(a) * 28); x.stroke(); }
+  // plug board
+  for (i = 0; i < 54; i++) { var px = 800 + (i % 9) * 24, py = 28 + Math.floor(i / 9) * 26; if (!lit) { x.fillStyle = "#0c0e10"; x.beginPath(); x.arc(px, py, 6, 0, TAU); x.fill(); } else if (r() < 0.3) { x.fillStyle = "#ffb347"; x.beginPath(); x.arc(px, py - 11, 3, 0, TAU); x.fill(); } } if (!lit) for (i = 0; i < 8; i++) { x.strokeStyle = ["#b33", "#c93", "#378", "#282"][i % 4]; x.lineWidth = 4; var u = 800 + r() * 200, v = 800 + r() * 200; x.beginPath(); x.moveTo(u, 40); x.quadraticCurveTo((u + v) / 2, 230, v, 120); x.stroke(); }
+}
+/* the command post: big board wall, side boards and curtains, glass-fronted galleries, rows of consoles */
 function build3D() {
-  var THREE = window.THREE, cv = $("wrC");
+  var THREE = window.THREE, cv = $("wrC"), hi = !!S.gfx, i, j;
   var rd = new THREE.WebGLRenderer({ canvas: cv, antialias: !TOUCH });
   rd.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2));
-  var sc = new THREE.Scene(); sc.background = new THREE.Color(0x05080c); sc.fog = new THREE.Fog(0x05080c, 18, 40);
-  var cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  sc.add(new THREE.AmbientLight(0x6f8094, 0.55));
-  var key = new THREE.PointLight(0x9fc8ff, 0.9, 30); key.position.set(0, 7, 6); sc.add(key);
-  var red = new THREE.PointLight(0xff2a1a, 0, 26); red.position.set(0, 9, 7); sc.add(red);
+  if (hi) { rd.shadowMap.enabled = true; rd.shadowMap.type = THREE.PCFSoftShadowMap; }
+  var sc = new THREE.Scene(); sc.background = new THREE.Color(0x04070a); sc.fog = new THREE.Fog(0x04070a, 18, 60);
+  var cam = new THREE.PerspectiveCamera(45, 1, 0.1, 120), room = { hi: hi, t: 0, beacons: [] };
+  var hemi = new THREE.HemisphereLight(0x9fb6cc, 0x23262b, 0.62); sc.add(hemi); room.hemi = hemi;
+  var key = new THREE.SpotLight(0xffe8c8, 0.95, 46, 0.72, 0.8, 0.8); key.position.set(0, 15.2, 17); key.target.position.set(0, 0, 5); sc.add(key); sc.add(key.target); room.key = key;
+  if (hi) { key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = 4; key.shadow.camera.far = 34; key.shadow.bias = -0.0015; key.shadow.radius = 3; }
+  var bl = new THREE.PointLight(0x6fd8c0, 0.75, 17, 1.3); bl.position.set(0, 6.2, 2.6); sc.add(bl); room.bl = bl;
+  var red = new THREE.PointLight(0xff2a1a, 0, 34); red.position.set(0, 12, 8); sc.add(red);
+  [-1, 1].forEach(function (s) { var w = new THREE.PointLight(0xffc27a, 0.5, 15, 1.4); w.position.set(s * 13.6, 9, 9); sc.add(w); });
   function std(c, e) { return new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 }); }
-  // room
-  var floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), std(0x1a1f26)); floor.rotation.x = -Math.PI / 2; floor.position.z = 6; sc.add(floor);
-  var grid = new THREE.GridHelper(40, 40, 0x2a3440, 0x222a33); grid.position.set(0, 0.01, 6); sc.add(grid);
-  var wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), std(0x141a21)); wall.position.set(0, 8, -0.4); sc.add(wall);
-  [-1, 1].forEach(function (s) { var w = new THREE.Mesh(new THREE.PlaneGeometry(30, 16), std(0x10151b)); w.rotation.y = -s * Math.PI / 2; w.position.set(s * 16, 8, 8); sc.add(w); });
-  for (var i = -3; i <= 3; i++) { var lt = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 10), new THREE.MeshBasicMaterial({ color: 0x8090a0 })); lt.position.set(i * 4, 14, 6); sc.add(lt); }
-  // the big board
-  var tex = new THREE.CanvasTexture(board); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  var frame = new THREE.Mesh(new THREE.BoxGeometry(10.8, 10.8, 0.3), std(0x2b3440)); frame.position.set(0, 6.6, -0.25); sc.add(frame);
-  var bd = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tex, fog: false })); bd.position.set(0, 6.6, -0.08); sc.add(bd);
-  // side boards
+  var B = new Bake(), pm = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x20262b, shininess: 28, side: THREE.DoubleSide });
+  function cyl(rt, rb, h, seg) { return new THREE.CylinderGeometry(rt, rb, h, seg || 12); }
+  /* walls: dark panels with battens, a plinth and a cable trough */
+  B.box(46, 17, 0.2, 0x2c3943, 0, 8.5, -0.9); for (i = -14; i <= 14; i++) B.box(0.1, 17, 0.12, 0x3b4a56, i * 1.55, 8.5, -0.78); B.box(46, 0.5, 0.5, 0x0f1418, 0, 0.25, -0.7); [2.2, 13.1].forEach(function (y) { B.box(46, 0.14, 0.2, 0x33424e, 0, y, -0.72); });
+  /* the big board in its deep steel frame, with a plotters' walkway in front of the foot of it */
+  [[0, 11.86, 11.2, 0.5], [0, 1.34, 11.2, 0.5]].forEach(function (q) { B.box(q[2], q[3], 0.7, 0x3c4a55, q[0], q[1], -0.2); }); [-5.35, 5.35].forEach(function (x) { B.box(0.5, 11, 0.7, 0x3c4a55, x, 6.6, -0.2); B.box(0.08, 10.2, 0.3, 0x74838e, x * 0.948, 6.6, 0.06); }); [11.62, 1.58].forEach(function (y) { B.box(10.2, 0.08, 0.3, 0x74838e, 0, y, 0.06); });
+  B.box(11.4, 0.08, 1.1, 0x39464f, 0, 1.12, 0.85); for (i = 0; i < 24; i++) B.box(0.03, 0.03, 1.08, 0x55656f, -5.6 + i * 0.487, 1.17, 0.85); [-5.6, -2.8, 0, 2.8, 5.6].forEach(function (x) { B.box(0.1, 1.1, 0.1, 0x39464f, x, 0.55, 1.3); B.box(0.05, 0.55, 0.05, 0x8fa0ab, x, 1.42, 1.38); }); B.box(11.3, 0.05, 0.05, 0x8fa0ab, 0, 1.68, 1.38);
+  for (i = 0; i < 5; i++) { B.box(0.9, 0.05, 0.24, 0x4b5a64, -6.15, 0.2 + i * 0.22, 1.9 - i * 0.24); }
+  /* a lift platform, so the plotters can reach the top of the board */
+  B.box(1.5, 0.35, 1.1, 0xb38a2c, 6.6, 0.32, 1.5); for (i = 0; i < 4; i++) B.add(cyl(0.16, 0.16, 0.14, 12), 0x14171a, 6.6 + (i % 2 ? 0.55 : -0.55), 0.16, 1.5 + (i < 2 ? 0.4 : -0.4), Math.PI / 2, 0, 0); for (i = 0; i < 4; i++) { [-1, 1].forEach(function (s) { B.box(1.45, 0.07, 0.07, 0x8c6d25, 6.6, 0.62 + i * 0.22, 1.5 + s * 0.4, 0, 0, s * (i % 2 ? 1 : -1) * 0.13); }); } B.box(1.5, 0.08, 1.1, 0xb38a2c, 6.6, 1.5, 1.5); [-0.7, 0.7].forEach(function (x) { [-0.5, 0.5].forEach(function (z) { B.box(0.05, 0.95, 0.05, 0xd8b04a, 6.6 + x, 2.0, 1.5 + z); }); }); [2.05, 2.47].forEach(function (y) { [-0.5, 0.5].forEach(function (z) { B.box(1.45, 0.05, 0.05, 0xd8b04a, 6.6, y, 1.5 + z); }); [-0.7, 0.7].forEach(function (x) { B.box(0.05, 0.05, 1.0, 0xd8b04a, 6.6 + x, y, 1.5); }); });
+  /* curtains drawn back on each side: the boards were covered when visitors came */
+  function drape(x0, w, folds, col) { var g = new THREE.PlaneGeometry(w, 12.4, folds * 6, 1), p = g.attributes.position; for (var k = 0; k < p.count; k++) p.setZ(k, Math.sin((p.getX(k) / w + 0.5) * folds * TAU) * 0.13); g.computeVertexNormals(); B.add(g, col, x0, 6.7, 0.35); } drape(-13.0, 2.6, 8, 0x5a1f22); drape(13.0, 2.6, 8, 0x5a1f22); B.box(31, 0.5, 0.7, 0x2b3740, 0, 13.0, 0.1); B.box(31, 0.1, 0.9, 0x55656f, 0, 12.72, 0.1);
+  /* side boards */
+  var tex = new THREE.CanvasTexture(board); tex.anisotropy = hi ? 8 : 1; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  var bd = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tex, fog: false })); bd.position.set(0, 6.6, -0.02); sc.add(bd);
   defTex = new THREE.CanvasTexture(side); sideTex = new THREE.CanvasTexture(stat);
-  [[-8.6, defTex], [8.6, sideTex]].forEach(function (b) { var m = new THREE.Mesh(new THREE.PlaneGeometry(5, 7.5), new THREE.MeshBasicMaterial({ map: b[1], fog: false })); m.position.set(b[0], 6.4, 0); m.rotation.y = -Math.sign(b[0]) * 0.18; sc.add(m);
-    var fr = new THREE.Mesh(new THREE.BoxGeometry(5.4, 7.9, 0.2), std(0x2b3440)); fr.position.set(b[0], 6.4, -0.12); fr.rotation.y = m.rotation.y; sc.add(fr); });
-  // consoles with blinking lamps, the red phone, blocky officers
-  var lamps = [];
-  [-6, -2, 2, 6].forEach(function (cx, ci) {
-    var desk = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 1.4), std(0x3a4552)); desk.position.set(cx, 0.55, 5.2 + Math.abs(cx) * 0.12); sc.add(desk);
-    var top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.7, 0.2), std(0x2b333d)); top.position.set(cx, 1.35, desk.position.z - 0.55); top.rotation.x = -0.35; sc.add(top);
-    for (var j = 0; j < 6; j++) { var l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: [0x46d36f, 0xffcb3d, 0xff5050, 0x56a8ff][(j + ci) % 4] })); l.position.set(cx - 1.2 + j * 0.48, 1.42, desk.position.z - 0.44); l.rotation.x = -0.35; sc.add(l); lamps.push(l); }
-    if (ci === 1) { var ph = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.45), std(0xc0201a)); ph.position.set(cx + 1, 1.22, desk.position.z + 0.2); sc.add(ph); var hs = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), std(0xc0201a)); hs.rotation.z = Math.PI / 2; hs.position.set(cx + 1, 1.42, desk.position.z + 0.2); sc.add(hs); }
+  [[-8.6, defTex], [8.6, sideTex]].forEach(function (b) { var m = new THREE.Mesh(new THREE.PlaneGeometry(5, 7.5), new THREE.MeshBasicMaterial({ map: b[1], fog: false })); m.position.set(b[0], 6.4, 0.12); m.rotation.y = -Math.sign(b[0]) * 0.18; sc.add(m); B.box(5.5, 8.0, 0.24, 0x3c4a55, b[0], 6.4, -0.03, 0, m.rotation.y); B.box(5.2, 0.1, 0.34, 0x74838e, b[0], 10.28, 0.02, 0, m.rotation.y); B.box(5.2, 0.1, 0.34, 0x74838e, b[0], 2.52, 0.02, 0, m.rotation.y); });
+  /* the row of world clocks */
+  var zones = [["OMAHA", 14], ["WASHINGTON", 16], ["ZULU", 20], ["MOSCOW", 23]], ck = pic(1024, 200, function (x, w, h) { x.fillStyle = "#11181e"; x.fillRect(0, 0, w, h); zones.forEach(function (z, n) { var cx = 128 + n * 256, cy = 84, a, q; x.fillStyle = "#0a0d10"; x.beginPath(); x.arc(cx, cy, 78, 0, TAU); x.fill(); x.fillStyle = "#f3ecd8"; x.beginPath(); x.arc(cx, cy, 70, 0, TAU); x.fill(); x.strokeStyle = "#15181b"; for (q = 0; q < 12; q++) { a = q / 12 * TAU; x.lineWidth = q % 3 ? 3 : 7; x.beginPath(); x.moveTo(cx + Math.sin(a) * 66, cy - Math.cos(a) * 66); x.lineTo(cx + Math.sin(a) * 54, cy - Math.cos(a) * 54); x.stroke(); } a = (z[1] % 12 + 0.6) / 12 * TAU; x.lineWidth = 7; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.sin(a) * 36, cy - Math.cos(a) * 36); x.stroke(); a = 0.6 * TAU; x.lineWidth = 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.sin(a) * 54, cy - Math.cos(a) * 54); x.stroke(); x.fillStyle = "#cfe4f2"; x.font = "bold 24px 'Courier New',monospace"; x.textAlign = "center"; x.fillText(z[0], cx, 190); }); });
+  var ckm = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.48), new THREE.MeshBasicMaterial({ map: ck, fog: false })); ckm.position.set(0, 14.2, -0.55); sc.add(ckm); B.box(7.9, 1.75, 0.2, 0x3c4a55, 0, 14.2, -0.68);
+  /* side galleries: glass-fronted offices looking down on the floor */
+  [-1, 1].forEach(function (s) {
+    B.box(0.3, 17, 40, 0x18212a, s * 17.6, 8.5, 18); B.box(3.4, 0.4, 24, 0x2b3740, s * 15.9, 5.0, 12); B.box(3.4, 0.3, 24, 0x2b3740, s * 15.9, 9.4, 12); B.box(0.14, 0.9, 24, 0x33424e, s * 14.25, 5.6, 12); for (var q = 0; q <= 8; q++) { B.box(0.18, 4.2, 0.18, 0x4b5a64, s * 14.25, 7.2, q * 3); } B.box(0.16, 0.12, 24, 0x4b5a64, s * 14.25, 7.9, 12);
+    var gl = pic(1024, 256, function (x, w, h) { for (var n = 0; n < 8; n++) { var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, n % 3 === 1 ? "#6d5a38" : "#a98750"); g.addColorStop(1, "#30281a"); x.fillStyle = g; x.fillRect(n * 128, 0, 128, h); x.fillStyle = "rgba(20,16,10,.55)"; if (n % 3 === 1) for (var b = 0; b < 16; b++) x.fillRect(n * 128, b * 12, 128, 6); else { x.fillRect(n * 128 + 18, 90, 40, 60); x.fillRect(n * 128 + 78, 176, 44, 80); } x.fillStyle = "rgba(255,240,200,.5)"; x.fillRect(n * 128 + 30, 14, 66, 7); } }); var gm = new THREE.Mesh(new THREE.PlaneGeometry(24, 3.3), new THREE.MeshBasicMaterial({ map: gl })); gm.rotation.y = -s * Math.PI / 2; gm.position.set(s * 14.5, 7.75, 12); sc.add(gm);
+    for (q = 0; q < 4; q++) { B.box(0.12, 2.5, 1.3, 0x39464f, s * 17.4, 1.25, 4 + q * 5.4); B.box(0.3, 4.8, 0.4, 0x2b3740, s * 14.3, 2.4, 1.5 + q * 6); } for (q = 0; q < 5; q++) { B.box(0.7, 2.0, 0.9, [0x4c5b66, 0x56665a][q % 2], s * 16.9, 1.0, 6.4 + q * 1.0 + (q > 2 ? 2.4 : 0)); }
   });
+  /* ceiling: dark beams, a tiled canopy and rows of small downlights */
+  B.box(46, 0.3, 44, 0x10161b, 0, 17, 18); for (i = 0; i < 7; i++) B.box(36, 0.7, 0.35, 0x222d36, 0, 16.4, 2 + i * 4); for (i = -3; i <= 3; i++) B.box(0.25, 0.35, 34, 0x222d36, i * 5, 16.6, 16);
+  /* consoles: two rows of sloping desks, everyone facing the board */
+  var lampsAt = [], fT = [], fN = [], fU = [], dA = pic(1024, 256, function (x, w, h) { deskArt(x, w, h, 0); }), dE = pic(1024, 256, function (x, w, h) { deskArt(x, w, h, 1); });
+  function prof(pts, w, col, x, y, z, ry) { var sh = new THREE.Shape(); pts.forEach(function (q, n) { if (n) sh.lineTo(q[0], q[1]); else sh.moveTo(q[0], q[1]); }); var g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.PI / 2); B.add(g, col, x, y, z, 0, ry); }
+  function deskAt(x, z, ry, flip) {
+    B.M = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
+    prof([[-0.75, 0.08], [0.25, 0.08], [0.42, 0.78], [0.72, 0.82], [0.72, 0.9], [0.1, 0.95], [-0.32, 1.62], [-0.75, 1.7]], 3.3, 0x5a6973, 0, 0, 0); B.box(3.2, 0.1, 0.9, 0x14181b, 0, 0.05, -0.25); [-1.68, 1.68].forEach(function (s) { prof([[-0.8, 0.02], [0.3, 0.02], [0.48, 0.74], [0.78, 0.79], [0.78, 0.94], [0.14, 1.0], [-0.27, 1.68], [-0.8, 1.77]], 0.07, 0x3d4a54, s, 0, 0); }); B.box(3.3, 0.03, 0.04, 0xa9b6bf, 0, 0.9, 0.73);
+    for (j = 0; j < 4; j++) B.box(0.74, 0.5, 0.02, 0x46545e, -1.2 + j * 0.8, 0.44, 0.36, -0.24); B.box(0.5, 0.02, 0.36, 0xe9e4d2, -0.9 + (x > 0 ? 1.4 : 0), 0.935, 0.42, 0, 0.2); B.box(0.24, 0.07, 0.2, 0x17191b, 1.2, 0.95, 0.45); B.add(cyl(0.025, 0.025, 0.24, 8), 0x17191b, 1.2, 1.03, 0.45, 0, 0, Math.PI / 2);
+    // gooseneck lamp
+    B.add(cyl(0.07, 0.08, 0.03, 12), 0x2b3238, -1.45, 0.94, 0.35); B.add(cyl(0.012, 0.012, 0.42, 6), 0x9fabb3, -1.45, 1.14, 0.35); B.add(cyl(0.05, 0.11, 0.1, 12), 0x2f6b46, -1.38, 1.36, 0.37, 0.2);
+    var g = new THREE.PlaneGeometry(3.16, 0.76); if (flip) { var uv = g.attributes.uv; for (j = 0; j < 4; j++) uv.setX(j, 1 - uv.getX(j)); } g.rotateX(-0.561); g.translate(0, 1.294, -0.086); g.applyMatrix4(B.M); g = g.toNonIndexed(); for (j = 0; j < 18; j++) { fT.push(g.attributes.position.array[j]); fN.push(g.attributes.normal.array[j]); } for (j = 0; j < 12; j++) fU.push(g.attributes.uv.array[j]);
+    for (j = 0; j < 12; j++) lampsAt.push(new THREE.Vector3(-1.45 + j * 0.264, 1.66, -0.34).applyMatrix4(B.M));
+    // swivel chair
+    B.add(cyl(0.05, 0.05, 0.42, 8), 0x8d9aa3, 0.5, 0.28, 1.25); B.add(cyl(0.3, 0.27, 0.1, 14), 0x23343f, 0.5, 0.53, 1.25); B.add(new THREE.CylinderGeometry(0.34, 0.34, 0.36, 10, 1, true, -0.8, 1.6), 0x23343f, 0.5, 0.95, 1.22); for (j = 0; j < 5; j++) B.box(0.05, 0.05, 0.34, 0x8d9aa3, 0.5 + Math.sin(j * 1.256) * 0.16, 0.08, 1.25 + Math.cos(j * 1.256) * 0.16, 0, j * 1.256);
+    B.M = null;
+  }
+  [-6, -2, 2, 6].forEach(function (cx, n) { deskAt(cx, 5.2 + Math.abs(cx) * 0.12, -cx * 0.035, n % 2); });
+  if (hi) [-9.4, -5.6, 5.6, 9.4].forEach(function (cx, n) { deskAt(cx, 9.6 + Math.abs(cx) * 0.1, -cx * 0.04, n % 2); });
+  // the red phone on the duty controller's desk
+  prof([[-0.16, 0], [0.18, 0], [0.18, 0.05], [0.03, 0.16], [-0.16, 0.17]], 0.34, 0xc21a14, -1.0, 0.94, 5.75, 0.15); B.add(cyl(0.035, 0.035, 0.34, 10), 0xd8281e, -1.0, 1.18, 5.68, 0, 0.15, Math.PI / 2); [-0.17, 0.17].forEach(function (x) { B.add(cyl(0.065, 0.05, 0.07, 12), 0xd8281e, -1.0 + x, 1.14, 5.68); });
+  var body = B.mesh(pm); body.castShadow = body.receiveShadow = hi; sc.add(body);
+  var fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(fT, 3)); fg.setAttribute("normal", new THREE.Float32BufferAttribute(fN, 3)); fg.setAttribute("uv", new THREE.Float32BufferAttribute(fU, 2)); sc.add(new THREE.Mesh(fg, new THREE.MeshPhongMaterial({ map: dA, emissive: 0xffffff, emissiveMap: dE, emissiveIntensity: 0.85, specular: 0x22282c, shininess: 30 })));
+  /* floor: dark polished tiles that mirror the boards */
+  var flT = pic(512, 512, function (x, w, h) { for (var a = 0; a < 8; a++) for (var b = 0; b < 8; b++) { var v = 46 + ((a + b) % 2) * 5 + Math.random() * 4 | 0; x.fillStyle = "rgb(" + (v * 0.86 | 0) + "," + v + "," + (v * 1.12 | 0) + ")"; x.fillRect(a * 64, b * 64, 64, 64); x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 1.5; x.strokeRect(a * 64, b * 64, 64, 64); } }); flT.wrapS = flT.wrapT = THREE.RepeatWrapping; flT.repeat.set(8, 9);
+  var fgeo = new THREE.PlaneGeometry(40, 44).rotateX(-Math.PI / 2).translate(0, 0, 20), fmat = new THREE.MeshPhongMaterial({ map: flT, specular: 0x1c2226, shininess: 50 }), flo;
+  if (hi && window.BomberSilo && BomberSilo.mirror) { room.mir = BomberSilo.mirror(THREE, fgeo, fmat, { k: 1.15 }); flo = room.mir.mesh; } else flo = new THREE.Mesh(fgeo, fmat); flo.receiveShadow = hi; sc.add(flo);
+  /* lights you can see: downlights, tally lamps, projector beams and a halo round the board */
+  var glow = pic(128, 128, function (x) { var g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,.45)"); g.addColorStop(0.6, "rgba(255,255,255,.1)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+  var dots = [], dcol = []; for (i = -3; i <= 3; i++) for (j = 0; j < 6; j++) { dots.push(i * 4.4, 16.0, 4 + j * 4); dcol.push(0.8, 0.72, 0.55); } var dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.Float32BufferAttribute(dots, 3)); dg.setAttribute("color", new THREE.Float32BufferAttribute(dcol, 3)); sc.add(new THREE.Points(dg, new THREE.PointsMaterial({ map: glow, size: 1.3, transparent: true, depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending })));
+  var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0x2f8f86, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.scale.set(24, 21, 1); halo.position.set(0, 6.6, 0.7); sc.add(halo); room.halo = halo;
+  if (hi) { var bmT = pic(16, 128, function (x, w, h) { var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, w, h); }); [-3.4, 3.4].forEach(function (x) { var L = 15, g = new THREE.CylinderGeometry(0.15, 2.6, L, 20, 1, true).translate(0, -L / 2, 0), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: bmT, color: 0x9fd8ff, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.position.set(x, 15.4, 14); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(x * -0.05, 7 - 15.4, -14).normalize()); sc.add(m); }); }
+  var lm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff }), lampsAt.length), m4 = new THREE.Matrix4(), lc = new THREE.Color(); room.lc = []; lampsAt.forEach(function (v, n) { m4.makeTranslation(v.x, v.y, v.z); lm.setMatrixAt(n, m4); var c = [0x46d36f, 0xffcb3d, 0xff5a48, 0x64b0ff, 0xffe9c0][n * 7 % 5]; room.lc.push(c); lm.setColorAt(n, lc.setHex(c)); }); lm.frustumCulled = false; sc.add(lm); room.lm = lm; room.col = lc;
+  [-7.2, 7.2].forEach(function (x) { var b = new THREE.Mesh(cyl(0.2, 0.24, 0.34, 14), new THREE.MeshBasicMaterial({ color: 0x4a100c })); b.position.set(x, 12.2, 0.75); sc.add(b); var g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff3a22, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); g.scale.set(5, 5, 1); g.position.copy(b.position); sc.add(g); room.beacons.push([b, g]); });
+  var lamps = [];
+  // warm wall washers between the boards
+  if (hi) [-5.9, 5.9].forEach(function (x) { var w = new THREE.PointLight(0xffc98a, 0.55, 8, 1.6); w.position.set(x * 1.0, 11.6, 1.6); sc.add(w); });
   var people = [];
   [[-4.2, 3.2, 0x4a5d3a], [3.6, 3.4, 0x2f4a6e], [-0.4, 2.8, 0x4a5d3a]].forEach(function (o) {
     var g = new THREE.Group(), skin = std(0xe0b48e), uni = std(o[2]);
@@ -620,8 +838,15 @@ function build3D() {
     g.position.set(o[0], 0, o[1]); sc.add(g); people.push(g);
   });
   R3 = { rd: rd, sc: sc, cam: cam, tex: tex, lamps: lamps, people: people, red: red, t: 0 };
+  R3.x = room;
   paintSide(); paintStat();
   resize3D();
+}
+function roomTick(dt) {
+  var r = R3.x, al = W && W.defcon <= 1 ? 1 : 0, dust = W ? W.dust : 0, i; r.al = lerp(r.al || 0, al, Math.min(1, dt * 1.6)); r.lt = (r.lt || 0) - dt;
+  if (r.lt <= 0) { r.lt = 0.14; for (i = 0; i < r.lc.length; i++) if (Math.random() < 0.18) r.lm.setColorAt(i, r.col.setHex(r.lc[i]).multiplyScalar(Math.random() < 0.7 ? 1 : 0.16)); r.lm.instanceColor.needsUpdate = true; }
+  var pl = 0.5 + 0.5 * Math.sin(R3.t * 6); R3.red.intensity = r.al * (0.35 + pl * 0.75); r.key.intensity = 0.95 - r.al * 0.6; r.hemi.intensity = 0.62 - r.al * 0.3 - dust * 0.08; r.bl.intensity = 0.7 + 0.05 * Math.sin(R3.t * 9); r.bl.color.setHex(0x6fd8c0).lerp(r.col.setHex(0xff6a50), r.al * 0.6); r.halo.material.color.setHex(0x2f8f86).lerp(r.col.setHex(0xa0301f), r.al * 0.7);
+  r.beacons.forEach(function (b) { b[0].material.color.setRGB(0.3 + 0.7 * r.al * pl, 0.06 + 0.12 * r.al * pl, 0.05); b[1].material.opacity = r.al * (0.15 + pl * 0.6); });
 }
 function resize3D() {
   if (!R3) return;
@@ -629,41 +854,44 @@ function resize3D() {
 }
 function frame3D(dt) {
   var c = R3.cam, w = innerWidth, h = innerHeight, playing = W && W.plan && !$("wrPlay").classList.contains("hide");
-  var topPx = playing ? 64 : 0, botPx = playing ? Math.max(130, $("wrBottom").offsetHeight + 12) : 0;
+  var topPx = playing ? 64 : 0, botPx = playing ? Math.max(h < 480 ? 50 : 130, $("wrBottom").offsetHeight + 12) : 0;
   var tn = Math.tan(c.fov * D2R / 2), free = Math.max(0.3, (h - topPx - botPx) / h);
-  var boardSize = playing ? 10.8 : 22;
+  var boardSize = playing ? (c.aspect > 1.3 ? 11.7 : 10.8) : 22;
   var dT = Math.max(boardSize / (free * 2 * tn), boardSize / (0.96 * 2 * tn * c.aspect)), dyT = ((botPx - topPx) / 2) / h * (2 * dT * tn);
   // ease the camera so it glides when the choice panel opens or closes
   var e = R3.d ? Math.min(1, dt * 4) : 1; R3.d = lerp(R3.d || dT, dT, e); R3.dy = lerp(R3.dy == null ? dyT : R3.dy, dyT, e);
   var d = R3.d, dy = R3.dy;
-  R3.sc.fog.near = d + 6; R3.sc.fog.far = d + 34;
+  R3.sc.fog.near = d + 8; R3.sc.fog.far = d + 60;
   R3.t += dt;
   var sway = Math.sin(R3.t * 0.15) * (playing ? 0.25 : 1.2);
   var ty = 6.6 - dy;
   c.position.set(sway, ty + 0.4, d - 0.08); c.lookAt(sway * 0.3, ty, 0);
-  R3.lamps.forEach(function (l, i) { l.visible = Math.sin(R3.t * (1.3 + (i % 5) * 0.37) + i) > -0.3; });
+  roomTick(dt);
   R3.people.forEach(function (p, i) { p.rotation.y = Math.sin(R3.t * 0.3 + i * 2) * 0.4; });
-  R3.red.intensity = W && W.defcon <= 1 ? (Math.sin(R3.t * 6) > 0 ? 1.4 : 0.2) : 0;
-  drawBoard(); R3.tex.needsUpdate = true;
+  R3.bt = (R3.bt || 0) - dt; if (R3.bt <= 0) { R3.bt = R3.x.hi ? 0.033 : 0.06; drawBoard(); R3.tex.needsUpdate = true; }
+  if (R3.x.mir) R3.x.mir.render(R3.rd, R3.sc, c);
   R3.rd.render(R3.sc, c);
 }
 
 /* ======================= screens and flow ======================= */
 var open = false, rafId = 0, lastT = 0, statT = 0;
-function loop(now) {
-  if (!open) return;
-  rafId = requestAnimationFrame(loop);
-  var dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now;
+function advance(dt) {
   if (W && W.plan && !W.paused) {
     var sdt = dt * W.speed;
     W.t += sdt;
     W.flights.forEach(function (f) { if (W.t < f.t0 || f.back) return; if (f.u < 1) { f.u = Math.min(1, (W.t - f.t0) / f.dur); if (f.u >= 1) landing(f); } });
     W.rings.forEach(function (r) { r.t += sdt; });
-    runOps(sdt);
+    choiceClock(dt); runOps(sdt);
     var l = W.lines[W.lines.length - 1]; if (l && l.shown < l.t.length) { l.shown += sdt * 45; if (Math.random() < 0.5) tick(); paintTty(); }
     $("wrClock").textContent = clockTxt();
     statT -= dt; if (statT <= 0) { statT = 0.25; paintStat(); }
   }
+}
+function loop(now) {
+  if (!open) return;
+  rafId = requestAnimationFrame(loop);
+  var dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now;
+  advance(dt);
   if (noteT > 0) { noteT -= dt; if (noteT <= 0) hideNote(); }
   try { frame3D(dt); } catch (e) { if (!loop.err) { loop.err = 1; console.error(e); } }
 }
@@ -677,11 +905,13 @@ function openRoom() {
 function closeRoom() {
   open = false; cancelAnimationFrame(rafId); AF.G.noRender = false; AF.snd.war = false; $("wr").classList.add("hide"); hideNote(); W = null;
 }
+function endN(p) { if (!p.en) p.en = p.ops().filter(function (o) { return o.end; }).length; return p.en; }
+function foundN(p) { var f = (sv().found || {})[p.id] || {}, n = 0; for (var k in f) n++; return n; }
 function drawPick() {
   var s = sv(), h = "";
   PLANS.forEach(function (p, i) {
     var st = s.stars[p.id] || 0, seen = s.best[p.id] != null;
-    h += '<button class="plan" data-i="' + i + '"><span class="ic">' + p.ic + '</span><span class="tx"><b>' + esc(p.name) + "</b><span>" + esc(p.year) + " · " + esc(p.idea) + '</span></span><span class="s">' + (seen ? "★★★".slice(0, st) + "☆☆☆".slice(0, 3 - st) : "NEW") + "</span></button>";
+    h += '<button class="plan" data-i="' + i + '"><span class="ic">' + p.ic + '</span><span class="tx"><b>' + esc(p.name) + "</b><span>" + esc(p.year) + " · " + esc(p.idea) + '</span></span><span class="s">' + (seen ? "★★★".slice(0, st) + "☆☆☆".slice(0, 3 - st) + "<small>" + foundN(p) + " of " + endN(p) + " endings</small>" : "NEW") + "</span></button>";
   });
   $("wrPlans").innerHTML = h;
   $("wrPlans").querySelectorAll(".plan").forEach(function (b) { b.onclick = function () { brief(+b.dataset.i); }; });
@@ -695,17 +925,17 @@ function brief(i) {
 }
 function startPlan() {
   newWar(PLANS[cur]); AF.snd.audio();
-  $("wrPlan").textContent = W.plan.name; $("wrTty").innerHTML = ""; $("wrChoice").classList.add("hide"); hideNote();
-  $("wrSpd").textContent = "1x"; setDefcon(5); paintStat();
+  $("wrPlan").textContent = W.plan.name; $("wrTty").innerHTML = ""; show2("wrChoice", false); hideNote();
+  $("wrSpd").textContent = "1x"; setDefcon(5); paintStat(); paintMood();
   scr("wrPlay");
 }
 function finish(o) {
   var e = ENDS[o.end], p = W.plan, s = sv();
   W.over = o.end;
   if (o.end === "war") { setDefcon(1); W.dust = Math.max(W.dust, 0.6); }
-  var c = counts(), pts = e.pts + W.wise * 100, first = s.best[p.id] == null;
+  var c = counts(), wise = Math.min(3, W.wise), pts = e.pts + wise * 100, first = s.best[p.id] == null;
   s.runs = (s.runs || 0) + 1;
-  if (!s.ends[p.id]) s.ends[p.id] = {}; s.ends[p.id][o.end] = 1;
+  if (!s.ends[p.id]) s.ends[p.id] = {}; s.ends[p.id][o.end] = 1; if (!s.found) s.found = {}; if (!s.found[p.id]) s.found[p.id] = {}; s.found[p.id][o.id] = 1;
   var better = first || pts > s.best[p.id];
   if (better) s.best[p.id] = pts;
   s.stars[p.id] = Math.max(s.stars[p.id] || 0, e.stars);
@@ -718,12 +948,13 @@ function finish(o) {
     var si = $("wrEndStars").children; for (var k = 0; k < 3; k++) si[k].className = k < e.stars ? "on" : "";
     $("wrEndWhy").textContent = o.why;
     $("wrEndTally").innerHTML =
-      "<span>Your choices</span><b>" + esc(W.path.join(" → ")) + "</b>" +
+      "<span>Your choices</span><b>" + esc(W.path.join(", then ")) + "</b>" +
+      "<span>Endings found for this plan</span><b>" + foundN(p) + " of " + endN(p) + "</b>" + "<span>Tension and trust at the end</span><b>" + W.ten + " and " + W.tru + "</b>" +
       "<span>US bases hit</span><b>" + c.usMil + " of " + c.usMilT + "</b>" +
       "<span>Soviet bases hit</span><b>" + c.suMil + " of " + c.suMilT + "</b>" +
       "<span>Cities spared</span><b>" + (c.cityT - c.city) + " of " + c.cityT + "</b>" +
       "<span>" + ENDS[o.end].h.toLowerCase().replace(/^./, function (m) { return m.toUpperCase(); }) + "</span><b>" + fmt(e.pts) + "</b>" +
-      (W.wise ? "<span>Careful choices x" + W.wise + "</span><b>" + fmt(W.wise * 100) + "</b>" : "") +
+      (wise ? "<span>Careful choices x" + wise + "</span><b>" + fmt(wise * 100) + "</b>" : "") +
       '<span class="tot">Peace score</span><b class="tot">' + fmt(pts) + (better && !first ? " NEW BEST" : "") + "</b>";
     $("wrLesson").innerHTML = lesson(o.end) + (newGrad ? '<p class="grad">🎓 You have tried all six strategies. You are a War Room graduate!</p>' : "");
     scr("wrEnd");
@@ -735,6 +966,7 @@ function lesson(end) {
   var h = '<div class="lesson"><b>Why nobody wins</b><br>';
   if (end === "war") h += "Every side's plan worked as written, and every side was ruined. Smoke and dust would have darkened the sky over the whole world, even far from the war. ";
   else if (end === "limited") h += "Even a \"small\" nuclear war left both sides badly hurt, and it only stopped because both sides happened to agree. Nobody came out ahead. ";
+  else if (end === "brink") h += "Both sides stopped with very little room left. Nobody planned to come that close. Each step looked small when it was taken. ";
   else h += "You kept the peace, but notice how close it came. Each plan only worked as a <b>threat</b>: the moment it was used, both sides would lose. ";
   h += "That is deterrence. In 1985 the American and Soviet leaders, Reagan and Gorbachev, put it simply: <i>\"a nuclear war cannot be won and must never be fought.\"</i></div>";
   h += '<div class="lesson real"><b>What really happened</b><br>On 28 October 1962 Khrushchev agreed to take the missiles out of Cuba. Kennedy promised not to invade Cuba and quietly took US missiles out of Turkey. In 1963 the two sides set up the hotline and signed a treaty banning nuclear tests in the air. No go code was ever sent.</div>';
@@ -758,6 +990,11 @@ function css() {
     "#wrTty .l{opacity:.55}#wrTty .l.now{opacity:1;color:#d8ffd9;font-weight:700}#wrTty b{color:#ffcb3d;margin-right:4px}",
     "#wrChoice{background:rgba(12,18,28,.95);border:2px solid #ffcb3d;border-radius:14px;padding:10px 12px;margin-bottom:8px}",
     "#wrQ{font-weight:900;font-size:15px;margin:0 0 8px;color:#fff}",
+    "#wrTime{height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin:0 0 8px}#wrTime i{display:block;height:100%;background:linear-gradient(90deg,#ff5a48,#ffcb3d)}",
+    "#wrAdvB{float:right;margin:-2px 0 6px 10px;border:1.5px solid #8fb9d9;background:rgba(143,185,217,.14);color:#d9ecfa;border-radius:9px;padding:7px 10px;font-weight:900;font-size:11.5px;font-family:var(--body)}",
+    "#wrAdv{clear:both;border-left:3px solid #8fb9d9;padding-left:9px;margin:0 0 8px}#wrAdv p{margin:0 0 4px;font-size:13px;line-height:1.3;color:#e6eef5}#wrAdv b{color:#9fd0f5;font-size:11px;letter-spacing:.5px;margin-right:4px}",
+    "#wrMood{display:grid;grid-template-columns:auto 1fr 30px auto 1fr 30px;gap:0 7px;align-items:center;background:rgba(8,13,20,.92);border:2px solid #2b3a4a;border-bottom:0;border-radius:12px 12px 0 0;padding:4px 12px;font-size:11px;font-weight:900;color:#c4d2df;letter-spacing:.6px}#wrMood+#wrTty{border-radius:0 0 12px 12px}#wrMood i{height:7px;border-radius:4px;background:rgba(255,255,255,.13);overflow:hidden}#wrMood u{display:block;height:100%;border-radius:4px;transition:width .9s}#wrMood em{font-style:normal;text-align:right}#wrMood .bad{color:#ff8a70}#wrMood .good{color:#7fe6a0}",
+    ".plan .s small{display:block;letter-spacing:0;font-size:10px;color:var(--muted);text-align:right}",
     "#wrOpts{display:flex;gap:8px;flex-wrap:wrap}",
     "#wrOpts button{flex:1 1 180px;text-align:left;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;border-radius:12px;padding:9px 10px;font-family:var(--body)}",
     "#wrOpts button:hover{border-color:#ffcb3d}#wrOpts button em{float:right;font-style:normal;color:#ffcb3d;font-weight:900;font-size:12px}",
@@ -774,6 +1011,8 @@ function css() {
     "#wrLb{margin-top:10px}",
     "#btnWar{margin-top:2px}",
     "@media (max-width:900px){#wrBottom{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 46px)}}",
+    "@media (max-height:480px){#wrBottom{bottom:max(6px,env(safe-area-inset-bottom));width:min(620px,calc(100% - 300px))}#wrTty{font-size:12px;min-height:38px;padding:4px 10px;line-height:1.25}#wrTty .l:not(:last-child){display:none}#wrMood{padding:2px 10px}#wrChoice{padding:7px 9px;margin-bottom:5px}#wrQ{font-size:13.5px;margin-bottom:5px}#wrAdvB{padding:4px 9px;margin:-1px 0 4px 8px}#wrAdv{margin-bottom:5px}#wrAdv p{font-size:12px;margin:0}#wrOpts{flex-wrap:nowrap;gap:6px}#wrOpts button{flex:1 1 0;padding:6px 8px}#wrOpts button b{font-size:13px}#wrOpts button span{font-size:11px;line-height:1.2}}",
+    ".wrAsk #wrNote{display:none}@media (max-height:480px){.wrAsk #wrTty{display:none}.wrAsk #wrMood{border-bottom:2px solid #2b3a4a;border-radius:10px}.wrAsk #wrBottom{width:min(760px,calc(100% - 20px));bottom:46px}}",
     "@media (max-width:520px){#wrTty{font-size:11.5px;min-height:48px;padding:6px 10px}#wrTty .l:not(:nth-last-child(-n+2)){display:none}#wrNote{font-size:12px;padding:7px 9px}#wrChoice{padding:8px 10px}#wrQ{font-size:14px}#wrOpts button{flex-basis:100%;padding:7px 10px}#wrOpts button b{font-size:14px}#wrTop .pill b{font-size:13px}}"
   ].join("\n");
   document.head.appendChild(st);
@@ -797,7 +1036,7 @@ function dom() {
       '<div id="wrTop"><div class="pill" style="max-width:44vw"><small>War Room</small><b id="wrPlan">Plan</b></div><div class="pill"><small>Clock</small><b id="wrClock">H+00:00</b></div><div class="pill" id="wrDef"><small>DEFCON</small><b id="wrDefN">5</b></div><span class="sp"></span>' +
         '<button class="icon-btn" id="wrSpd" aria-label="Speed">1x</button><button class="icon-btn" id="wrStop" aria-label="Stop">✕</button></div>' +
       '<div id="wrNote" class="hide"></div>' +
-      '<div id="wrBottom"><div id="wrChoice" class="hide"><div id="wrQ"></div><div id="wrOpts"></div></div><div id="wrTty"></div></div>' +
+      '<div id="wrBottom"><div id="wrChoice" class="hide"><div id="wrTime"><i id="wrTimeI"></i></div><button id="wrAdvB">ASK YOUR ADVISERS</button><div id="wrQ"></div><div id="wrAdv" class="hide"></div><div id="wrOpts"></div></div><div id="wrMood"></div><div id="wrTty"></div></div>' +
     "</div>";
   document.body.appendChild(d);
   // entry button on the Alert Force title screen
@@ -813,6 +1052,7 @@ function dom() {
   $("wrSpd").onclick = function () { if (!W) return; W.speed = W.speed === 1 ? 2 : W.speed === 2 ? 4 : 1; $("wrSpd").textContent = W.speed + "x"; };
   $("wrStop").onclick = function () { newWar(null); paintSide(); paintStat(); drawPick(); scr("wrPick"); hideNote(); };
   $("wrNote").onclick = hideNote;
+  $("wrAdvB").onclick = function () { show2("wrAdv", true); show2("wrAdvB", false); tone(700, 0.05, 0.03, "triangle"); };
   addEventListener("resize", resize3D);
   addEventListener("keydown", function (e) {
     if (!open) return;
@@ -828,7 +1068,7 @@ function init() {
   if (!AF || !window.THREE) return setTimeout(init, 200);
   S = AF.S; sv();
   css(); drawBase(); dom();
-  window.AFWarRoom = { open: openRoom, close: closeRoom, pick: pick, get W() { return W; }, PLANS: PLANS, board: board, start: function (i) { cur = i; startPlan(); } };
+  window.AFWarRoom = { open: openRoom, close: closeRoom, pick: pick, get W() { return W; }, PLANS: PLANS, board: board, base: base, spot: function (id) { var q = proj(PL[id].lon, PL[id].lat); return [q[0] / BS, q[1] / BS]; }, step: function (s) { for (; s > 0; s -= 0.05) advance(0.05); }, start: function (i) { cur = i; startPlan(); } };
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

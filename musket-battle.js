@@ -27,7 +27,7 @@ const TYPES = {
   clan:    { label: "Clan warriors",   cls: "inf", size: 1.1,  ranks: 4, sp: 1.05, rk: 1.3,  walk: 2.8, run: 5.9, range: 60,  reload: 20, acc: 0.8,  att: 19, def: 9,  push: 26, morale: 62, ammo: 2,  value: 1.1, targe: true },
   horse:   { label: "Cavalry",         cls: "cav", size: 0.5,  ranks: 2, sp: 1.9,  rk: 3.4,  walk: 4.4, run: 10.5, range: 0,  reload: 0,  acc: 0,    att: 20, def: 13, push: 30, morale: 64, ammo: 0,  value: 1.7 },
   dragoon: { label: "Dragoons",        cls: "cav", size: 0.5,  ranks: 2, sp: 1.9,  rk: 3.4,  walk: 4.6, run: 11,  range: 0,   reload: 0,  acc: 0,    att: 17, def: 12, push: 24, morale: 60, ammo: 0,  value: 1.5 },
-  gun:     { label: "Artillery",       cls: "gun", size: 0,    ranks: 1, sp: 1,    rk: 1,    walk: 1.9, run: 2.6, range: 420, reload: 9,  acc: 1,    att: 5,  def: 5,  push: 0,  morale: 56, ammo: 60, value: 2 },
+  gun:     { label: "Artillery",       cls: "gun", size: 0,    ranks: 1, sp: 1,    rk: 1,    walk: 1.9, run: 2.6, range: 420, reload: 11,  acc: 1,    att: 5,  def: 5,  push: 0,  morale: 56, ammo: 60, value: 2 },
   staff:   { label: "General",         cls: "cav", size: 0,    ranks: 2, sp: 2.2,  rk: 3.4,  walk: 4.6, run: 10.5, range: 0,  reload: 0,  acc: 0,    att: 18, def: 20, push: 18, morale: 95, ammo: 0,  value: 1.5 }
 };
 const CREW = 4, GUNSP = 8;
@@ -39,7 +39,7 @@ const FATIGUE = [[0.15, "Fresh"], [0.35, "Active"], [0.55, "Winded"], [0.78, "Ti
 
 /* easy, normal, hard: how the computer fights. Its men only get a small edge at the top level. */
 const LEVELS = {
-  easy:   { react: 2.6, acc: 0.78, nerve: -7, flank: 0.25, square: 0.35, mult: 1 },
+  easy:   { react: 2.4, acc: 0.82, nerve: -4, flank: 0.25, square: 0.35, mult: 1 },
   normal: { react: 1.4, acc: 0.96, nerve: 0,  flank: 0.7,  square: 0.75, mult: 1.5 },
   hard:   { react: 0.7, acc: 1.1,  nerve: 6,  flank: 1,    square: 1,    mult: 2 }
 };
@@ -65,8 +65,8 @@ function create(cfg) {
       fired: -99, hidden: false, routs: 0, routT: 0, underShot: 0, under: -99, ammoK: "auto", setT: 0, vol: 0, arrived: true,
       mAcc: 1, mReload: 1, mMorale: 0, mAtt: 1, exp: def.exp || 0, reserve: def.reserve || 0, cover: 0, slow: 1, lag: 0
     };
-    if (side === B.you) { const b = cfg.boost || {}; u.mAcc = 1 + (b.acc || 0); u.mReload = 1 - (b.reload || 0); u.mMorale = b.morale || 0; u.mAtt = 1 + (b.att || 0); u.spd = 1 + (b.speed || 0); }
-    else { u.mAcc = L.acc; u.mMorale = L.nerve; u.spd = 1; }
+    if (side === B.you && !cfg.auto) { const b = cfg.boost || {}; u.mAcc = 1 + (b.acc || 0); u.mReload = 1 - (b.reload || 0); u.mMorale = b.morale || 0; u.mAtt = 1 + (b.att || 0); u.spd = 1 + (b.speed || 0); }
+    else { const e = !cfg.auto && (cfg.edge || {})[side] || {}; u.mAcc = L.acc + (e.acc || 0); u.mMorale = L.nerve + (e.nerve || 0); u.mAtt = 1 + (e.att || 0); u.spd = 1; }
     u.mAcc *= (1 + u.exp * 0.06) * (def.acc || 1); u.mMorale += u.exp * 3; u.mAtt *= 1 + u.exp * 0.05;
     const men0 = T.cls === "gun" ? (def.guns || 3) * CREW : def.type === "staff" ? 7 : Math.round(SIZE * T.size * (def.str || 1) * (side === B.you && cfg.boost && cfg.boost.men ? 1 + cfg.boost.men : 1));
     for (let i = 0; i < men0; i++) u.men.push({ i, u, x: 0, z: 0, h: u.h, tx: 0, tz: 0, th: 0, up: true, rl: 0, rk: 0, fl: 0, v: 0, ph: R() * TAU, tm: null, hit: rnd(0, 1), fight: 0, flash: 0, ammo: T.ammo, act: 0, role: 0 });
@@ -379,14 +379,14 @@ function create(cfg) {
   }
   function stepBalls(dt) {
     for (let i = B.balls.length - 1; i >= 0; i--) {
-      const b = B.balls[i], st = b.v * dt, s = Math.sin(b.h), c = Math.cos(b.h); b.d += st; b.x += s * st; b.z += c * st;
+      const b = B.balls[i], u0 = b.u, st = b.v * dt, s = Math.sin(b.h), c = Math.cos(b.h); b.d += st; b.x += s * st; b.z += c * st;
       if (b.d > b.land && !b.g) { b.g = 1; ev("graze", { x: b.x, z: b.z, h: b.h }); }
       if (b.d > b.land - 6) {
         if (b.v > 40) b.v -= 150 * dt;
         for (const e of B.units) { if (e.side === b.u.side || e.n <= 0 || e.reserve || e.st === "gone" || distTo(e, b.x, b.z) > st + 2) continue; e.underShot = e.under = B.t;
-          for (const m of e.men) { if (!m.up || b.hit.has(m) || b.n > 7) continue; const dx = m.x - b.x, dz = m.z - b.z, al = dx * s + dz * c, la = Math.abs(dx * c - dz * s); if (al > -st - 0.3 && al < 0.5 && la < 0.62) { b.hit.add(m); if (R() < 0.8 * (1 - e.cover * 0.5)) { b.n++; b.v *= 0.93; kill(m, b.u, null, "shot", b.h); } } } }
+          for (const m of e.men) { if (!m.up || b.hit.has(m) || b.n > 3) continue; const dx = m.x - b.x, dz = m.z - b.z, al = dx * s + dz * c, la = Math.abs(dx * c - dz * s); if (al > -st - 0.3 && al < 0.5 && la < 0.55) { b.hit.add(m); if (R() < 0.5 * u0.mAcc * (1 - e.cover * 0.5)) { b.n++; b.v *= 0.93; kill(m, b.u, null, "shot", b.h); } } } }
       }
-      if (b.d > b.max || b.v < 35 || b.n > 7) { if (b.g) ev("graze", { x: b.x, z: b.z, h: b.h }); B.balls.splice(i, 1); }
+      if (b.d > b.max || b.v < 35 || b.n > 3) { if (b.g) ev("graze", { x: b.x, z: b.z, h: b.h }); B.balls.splice(i, 1); }
     }
   }
   function kill(m, by, man, how, dir) {

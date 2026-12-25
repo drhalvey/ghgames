@@ -59,6 +59,7 @@ FIELDS.fontenoy = {
 /* ---------- Culloden, 16 April 1746 ---------- */
 FIELDS.culloden = {
   names: ["Government", "Jacobite"], you: ["The Duke of Cumberland's army", "Prince Charles's army"], lang: ["en", "gd"], attacker: 1,
+  edge: { 1: { nerve: 7, att: 0.12, acc: 0.1 } }, // the computer attacks a player who can wait for it, so its men are a little steadier
   plan: { 0: { posture: "defend", hold: 95, wait: 0, wait2: 260 }, 1: { posture: "charge", wait: 10, latest: 70, bear: 30 } },
   field: {
     w: 600, d: 500, theme: "moor", weather: "sleet",
@@ -95,6 +96,7 @@ const bog = (x, z) => Math.max(0, 1 - Math.hypot((x - 92) / 78, (z + 14) / 50)) 
 /* ---------- Plains of Abraham, 13 September 1759 (no cavalry fought on the field) ---------- */
 FIELDS.plains = {
   names: ["British", "French"], you: ["General Wolfe's army", "The Marquis de Montcalm's army"], lang: ["en", "fr"], attacker: 1,
+  edge: { 1: { nerve: 9, att: 0.1, acc: 0.2 } },
   plan: { 0: { posture: "defend", hold: 95, wait: 0, wait2: 330 }, 1: { posture: "attack", wait: 12 } },
   field: {
     w: 600, d: 480, theme: "autumn", cliff: 262,
@@ -129,7 +131,7 @@ FIELDS.plains = {
 const CFG = { FIELDS, row,
   config(id, o) { // o: { you, level, size, seed, boost, auto }
     const F = FIELDS[id], blocks = (F.field.houses || []).map(([x, z, w, d, rot]) => ({ x, z, w, d, rot })); if (F.field.church) { const [x, z, r] = F.field.church; blocks.push({ x, z, w: 12, d: 24, rot: r }); }
-    return Object.assign({ field: Object.assign({ blocks }, F.field), units: F.army(o.size || 60).map(d => Object.assign({}, d)), plan: F.plan, attacker: F.attacker, limit: 1200 }, o);
+    return Object.assign({ field: Object.assign({ blocks }, F.field), units: F.army(o.size || 60).map(d => Object.assign({}, d)), plan: F.plan, edge: F.edge, attacker: F.attacker, limit: 1200 }, o);
   }
 };
 if (typeof module !== "undefined" && module.exports) module.exports = CFG; root.MusketFields = CFG;

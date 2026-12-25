@@ -237,7 +237,7 @@ class Pool { // everyone in the same pose and kit, drawn together
 const GEO = {};
 function geometry(kind, pose, lod) {
   const id = [kind.fit, kind.hat, kind.french ? 1 : 0, kind.boots ? 1 : 0, pose, lod].join("|"); if (GEO[id]) return [id, GEO[id]]; const C = new Clay(lod);
-  if (pose === "cannon") sculptGun(C);
+  if (pose === "cannon") sculptGun(C); else if (pose === "horse") sculptHorse(C, true);
   else if (pose.indexOf("ride") === 0) { sculptHorse(C, true); C.X = new T3.Matrix4().makeTranslation(0, 3.7, -0.3); const k = Object.assign({}, kind, { boots: true, fit: "rider" }); sculptMan(C, POSES[pose], k, kind.off); recolourRider(C); }
   else sculptMan(C, POSES[pose] || POSES.stand, kind, pose.indexOf("officer") === 0 || pose === "ensign");
   return [id, GEO[id] = C.geometry()];

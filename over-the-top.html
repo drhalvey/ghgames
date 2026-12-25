@@ -151,8 +151,8 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,6vw,46px);mar
 .choice b{display:block;font-size:18px;font-weight:900}
 .choice small{display:block;color:var(--muted);font-weight:800;font-size:12.5px;margin-top:3px;line-height:1.3}
 .choice.sel{border-color:var(--gold);background:var(--panel2);box-shadow:0 0 0 3px rgba(242,193,78,.25)}
-.flag{display:inline-block;width:26px;height:17px;border-radius:3px;vertical-align:-3px;margin-right:6px;border:1px solid rgba(255,255,255,.35)}
-.flag.brit{background:linear-gradient(#012169,#012169) ,#012169;position:relative;overflow:hidden;background-image:linear-gradient(90deg,transparent 40%,#fff 40%,#fff 45%,#c8102e 45%,#c8102e 55%,#fff 55%,#fff 60%,transparent 60%),linear-gradient(transparent 35%,#fff 35%,#fff 42%,#c8102e 42%,#c8102e 58%,#fff 58%,#fff 65%,transparent 65%)}
+.flag{display:inline-block;width:30px;height:20px;border-radius:3px;vertical-align:-3px;margin-right:6px;border:1px solid rgba(255,255,255,.35)}
+.flag.brit{background:#012169 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40' preserveAspectRatio='none'%3E%3CclipPath id='a'%3E%3Cpath d='M30 20h30v20zv20H0zH0V0zV0h30z'/%3E%3C/clipPath%3E%3Cpath d='M0 0h60v40H0z' fill='%23012169'/%3E%3Cpath d='M0 0l60 40m0-40L0 40' stroke='%23fff' stroke-width='8'/%3E%3Cpath d='M0 0l60 40m0-40L0 40' clip-path='url(%23a)' stroke='%23c8102e' stroke-width='5.4'/%3E%3Cpath d='M30 0v40M0 20h60' stroke='%23fff' stroke-width='13.4'/%3E%3Cpath d='M30 0v40M0 20h60' stroke='%23c8102e' stroke-width='8'/%3E%3C/svg%3E") center/100% 100% no-repeat}
 .flag.ger{background:linear-gradient(#111 0 33%,#f4f4f4 33% 66%,#d21f26 66%)}
 .bb{font-family:var(--body);font-weight:900;font-size:18px;border:none;border-radius:16px;padding:14px 26px;color:#fff;cursor:pointer;background:linear-gradient(135deg,#7a2a1c,#a8452a);box-shadow:0 4px 0 #3e1209}
 .bb.alt{background:#4a4f5a;box-shadow:0 4px 0 #23262c;font-size:16px}
@@ -2936,10 +2936,10 @@ const MEN = (() => {
   function geo(k, ql) { const id = k + "|" + ql; if (CACHE[id]) return CACHE[id]; const [sd, look, late, hat, v] = k.split("|"); return CACHE[id] = build(sd, look === "lmg" ? "line" : look, late === "1", hat, +v, ql, guns[look][sd]); }
   let fine = 0; // how many men are wearing the finest model this frame
   function wear(s, ql, force) { // use the right level of detail, or the nearest one ready while it is being made
-    if (ql === 0 && !force && ++fine > (COARSE ? 3 : 8)) ql = 1;
+    if (ql === 0 && !force && s.team !== "menu" && ++fine > (COARSE ? 3 : 8)) ql = 1;
     if (s.wk === s.key && s.wq === ql) return; const q0 = ql;
     const k = s.key; let id = k + "|" + ql;
-    if (!CACHE[id]) { if (force || ql === 2) geo(k, ql); else { if (!WANT.includes(id)) WANT.push(id); ql = CACHE[k + "|1"] ? 1 : 2; geo(k, ql); id = k + "|" + ql; } }
+    if (!CACHE[id]) { if (force || ql === 2) geo(k, ql); else { if (!WANT.includes(id)) WANT.push(id); ql = ql === 0 || CACHE[k + "|1"] ? 1 : 2; geo(k, ql); id = k + "|" + ql; } } // close to, never the rough far-off model: the middle one is quick to make
     if (s.gid !== id) { s.gid = id; s.body.geometry = CACHE[id]; } s.far = ql === 2; s.wk = k; s.wq = q0 === ql ? ql : -1;
   }
   function tick() { fine = 0; if (WANT.length) { const id = WANT.shift(), i = id.lastIndexOf("|"); geo(id.slice(0, i), +id.slice(i + 1)); } }
@@ -3104,7 +3104,8 @@ const MEN = (() => {
   function pose(s, dt) {
     if (s.look !== lookOf(s)) relook(s);
     const cam = camera.position, dx = s.x - cam.x, dz = s.z - cam.z, zf2 = (camera.fov / 60) ** 2, d2 = (dx * dx + dz * dz) * (s.far ? 1.12 : 1), me = s === playerS;
-    wear(s, me || d2 * Math.max(0.3, zf2) < D1 ? 0 : d2 * Math.max(0.06, zf2) < D2 ? 1 : 2, me);
+    if (s.team === "menu") wear(s, 0); else if (s.team === "photo") wear(s, 1, true); // on show on the title screen and the job pictures: always the good models
+    else wear(s, me || d2 * Math.max(0.3, zf2) < D1 ? 0 : d2 * Math.max(0.06, zf2) < D2 ? 1 : 2, me);
     s.root.position.set(s.x, s.y + s.lift, s.z); s.root.rotation.y = s.face;
     if (!s.alive) { fall(s, dt); s.root.position.set(s.x, s.y + s.lift + (s.hop || 0), s.z); s.root.rotation.y = s.face; return; }
     if (s.far && !s.fresh && !s.fallen0) { s.owe = (s.owe || 0) + dt; s.turn = (s.turn || 0) + 1; if (s.turn % (COARSE ? 3 : 2) && s.owe < 0.12) return; dt = s.owe; } s.owe = 0; // far-off men move their limbs every other frame
@@ -8834,9 +8835,9 @@ const MENU = (() => {
   const put = (x, z, y, face, pose, kind) => { const s = soldier(S.side, kind || "rifle", x, z, "menu"); s.y = y; s.face = face; s.pose = pose || "stand"; s.home = x; men.push(s); return s; };
   function sky() { if (!wk) { let n = Math.random() * WEA.reduce((a, w) => a + w[1], 0); wk = "DUSK"; for (const w of WEA) { n -= w[1]; if (n <= 0) { wk = w[0]; break; } } } setSun(-0.42, wk === "DUSK" ? 0.16 : 0.34, -0.85); setAtmos({ DUSK: ATM_DUSK, RAIN: ATM_RAIN, SNOW: ATM_SNOW, FOG: ATM_FOG, SUN: ATM_SUN }[wk], true); }
   function build() {
-    clear(); side = S.side; const P0 = Math.PI; gun = mgModel(side); gun.position.set(0, H(0, zOwn(0) + GUN_Z) + 0.62, zOwn(0) + GUN_Z); scene.add(gun);
+    clear(); side = S.side; const P0 = Math.PI; gun = mgModel(side); gun.position.set(0, H(0, zOwn(0) + GUN_Z) + 0.52, zOwn(0) + GUN_Z); scene.add(gun);
     for (const [x, f] of [[-5.2, 0.1], [-3.3, -0.15], [2.6, 0.2], [4.7, -0.1], [7.4, 0.12], [-7.9, 0]]) { const s = put(x, zOwn(x) - 0.62, -0.95, P0 + f); s.aim = x === -3.3 || x === 4.7; s.keep = true; }
-    const g = put(0.05, zOwn(0) - 0.5, -0.95, P0, "stand", "gunner"); g.keep = true; const n2 = put(-1.7, zOwn(-1.7) - 0.55, -0.95, P0 - 0.9, "crouch", "gunner"); n2.keep = true;
+    const g = put(0, zOwn(0) - 0.84, -0.66, P0, "stand", "gunner"); g.keep = true; const n2 = put(-1.7, zOwn(-1.7) - 0.5, -0.95, P0 - 0.5); n2.keep = true;
     for (const [x, d] of [[-10, 1], [9, -1]]) { const s = put(x, zOwn(x) + 0.35, -1.6, d > 0 ? Math.PI / 2 : -Math.PI / 2); s.speed = 1.1; s.dir = d; }
   }
   function tick(dt, t) { // one frame of the scene; also places the camera
@@ -8877,7 +8878,8 @@ const PHOTO = (() => {
     done[a + j.job] = c; if (el && S.side === a) print(el, c); for (const q of tmp) if (q.s) release(q.s); else scene.remove(q.m); tmp = []; MENU.men.forEach((s, i) => { s.root.visible = vis[i]; }); MENU.hide(false); MENU.sky();
   }
   const print = (el, c) => { el.width = c.width; el.height = c.height; el.getContext("2d").drawImage(c, 0, 0); };
-  return { Q, done, want(sd) { Q.length = 0; document.querySelectorAll("#startOv [data-job]").forEach(b => { const j = b.dataset.job, c = b.querySelector("canvas"); if (!c) return; if (done[sd + j]) print(c, done[sd + j]); else Q.push({ job: j, side: sd }); }); const i = Q.findIndex(q => q.job === S.job); if (i > 0) Q.unshift(Q.splice(i, 1)[0]); }, step() { const j = Q.shift(); if (j) try { shoot(j); } catch (e) { console.warn("photo", j.job, e.message); } } };
+  return { Q, done, want(sd) { Q.length = 0; document.querySelectorAll("#startOv [data-job]").forEach(b => { const j = b.dataset.job, c = b.querySelector("canvas"); if (!c) return; if (done[sd + j]) print(c, done[sd + j]); else Q.push({ job: j, side: sd }); }); const i = Q.findIndex(q => q.job === S.job); if (i > 0) Q.unshift(Q.splice(i, 1)[0]); }, step() { const j = Q.shift(), p = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov; if (j) try { shoot(j); } catch (e) { console.warn("photo", j.job, e.message); }
+    camera.position.copy(p); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); sky.position.copy(p); aimSun(0, -60, 95); } }; // and put the camera back, so the picture-taking is never seen };
 })();
 // ---------- the title card ----------
 const titleOv = document.createElement("div"); titleOv.className = "ov"; titleOv.id = "titleOv"; stage.appendChild(titleOv);
@@ -9003,7 +9005,7 @@ function frame(now) {
     // keep the world moving a little behind the end screen
     for (const s of units) if (!s.alive) poseSoldier(s, dt);
   } else if (menuCam) {
-    MENU.tick(dt, now / 1000);
+    MEN.tick(); MENU.tick(dt, now / 1000);
   }
   if (G && G.shake > 0) { camera.position.x += rnd(-1, 1) * G.shake * shakeK(); camera.position.y += rnd(-1, 1) * G.shake * shakeK(); G.shake = Math.max(0, G.shake - dt * 1.8); }
   flashL.intensity = Math.max(0, flashL.intensity - dt * 30); windU.value += dt; updWeather(dt);

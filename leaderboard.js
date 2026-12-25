@@ -355,6 +355,33 @@
       { name: "Capt Clank", score: 4800, from: "month" },
       { name: "Maj Gears", score: 6300, from: "all" },
       { name: "Col Chrome", score: 8000, from: "all" }
+    ],
+    "war-flanders": [
+      { name: "Pvt Pixel", score: 600, from: "day" },
+      { name: "Cpl Cog", score: 1300, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3200, from: "week" },
+      { name: "Capt Clank", score: 4300, from: "month" },
+      { name: "Maj Gears", score: 5500, from: "all" },
+      { name: "Col Chrome", score: 7000, from: "all" }
+    ],
+    "war-fortyfive": [
+      { name: "Pvt Pixel", score: 600, from: "day" },
+      { name: "Cpl Cog", score: 1300, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3200, from: "week" },
+      { name: "Capt Clank", score: 4300, from: "month" },
+      { name: "Maj Gears", score: 5500, from: "all" },
+      { name: "Col Chrome", score: 7000, from: "all" }
+    ],
+    "war-canada": [
+      { name: "Pvt Pixel", score: 600, from: "day" },
+      { name: "Cpl Cog", score: 1300, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3200, from: "week" },
+      { name: "Capt Clank", score: 4300, from: "month" },
+      { name: "Maj Gears", score: 5500, from: "all" },
+      { name: "Col Chrome", score: 7000, from: "all" }
     ]
   };
   function rivalsFor(cfg, period) {

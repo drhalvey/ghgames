@@ -131,7 +131,7 @@ FIELDS.plains = {
 const CFG = { FIELDS, row,
   config(id, o) { // o: { you, level, size, seed, boost, auto }
     const F = FIELDS[id], blocks = (F.field.houses || []).map(([x, z, w, d, rot]) => ({ x, z, w, d, rot })); if (F.field.church) { const [x, z, r] = F.field.church; blocks.push({ x, z, w: 12, d: 24, rot: r }); }
-    return Object.assign({ field: Object.assign({ blocks }, F.field), units: F.army(o.size || 60).map(d => Object.assign({}, d)), plan: F.plan, edge: F.edge, attacker: F.attacker, limit: 1200 }, o);
+    return Object.assign({ field: Object.assign({ blocks }, F.field), units: F.army(o.size || 60).map(d => Object.assign({}, d)), plan: F.plan, edge: F.edge, attacker: F.attacker, limit: F.limit || 1200, stakes: F.stakes }, o);
   }
 };
 if (typeof module !== "undefined" && module.exports) module.exports = CFG; root.MusketFields = CFG;

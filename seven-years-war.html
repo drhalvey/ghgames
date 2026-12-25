@@ -260,12 +260,14 @@ canvas{display:block;width:100%;touch-action:none}
   <div class="panel">
     <h2>How to play</h2>
     <ul>
-      <li><b>Campaign map:</b> tap one of your towns or forts to see its army. Tap <b>Move</b>, then tap a place next to it to march. March into an enemy place to fight for it. Each army can move once a turn.</li>
+      <li><b>Campaign map:</b> tap one of your towns or forts to see its army. Tap <b>March</b>, then tap a place next to it to march. March into an enemy place to fight for it. Each army can move once a turn.</li>
       <li><b>Recruit</b> soldiers with your treasury. Towns and forts pay you every turn, so capture more. Cavalry, artillery and grenadiers can only be raised in towns. Ships can only be built in ports.</li>
       <li><b>Win the war</b> by capturing both of the enemy's great cities (British: Quebec and Montreal. French: Albany and New York), or by holding the most when the war ends in autumn 1760.</li>
-      <li><b>Battles:</b> tap your units to select them, tap the ground to move, tap an enemy to attack. Artillery and light troops shoot by themselves. Your line infantry <b>hold their fire</b> until you order <b>MAKE READY</b> and <b>FIRE!</b> Fire several battalions together at 60 yards or closer for a <b>PERFECT VOLLEY</b>.</li>
-      <li><b>Discipline</b> wins: units that are scared fire raggedly or run. Use <b>STEADY!</b> Charge with bayonets or cavalry when the enemy is shaken. Cavalry are deadly against troops that are reloading, but a ready volley stops them.</li>
-      <li><b>Forest ambush:</b> enemy light troops hide in the trees until they fire or you get close. <b>Sieges:</b> artillery smashes a breach in the fort wall, then storm it. <b>Landings:</b> tap the beach to choose where your boats land.</li>
+      <li><b>Battles</b> are fought in 3D with every regiment on the field at once. Tap a regiment, then tap the ground to march or an enemy to attack. Hold your fire until they are close, guard your sides and hit theirs. <b>How to play</b> in the battle menu lists every order.</li>
+      <li><b>Every ground is different.</b> Forests hide whole regiments. Cannon knock down fort walls so the infantry can storm the gap. Landings are rowed in under fire. Log walls and felled trees stop a charge.</li>
+      <li><b>Ideas:</b> always be working on one. They make your men load faster, shoot straighter and learn new orders such as firing by ranks and planting stakes.</li>
+      <li><b>Build</b> walls, barracks, markets, hospitals and churches. Set your <b>taxes</b>, and watch the mood: a captured place with no army and angry people may rise against you.</li>
+      <li><b>Generals</b> earn stars by winning, and each star brings a new skill. Regiments that fight and live earn chevrons and fight better. <b>Agents</b> can stir up trouble or send false orders once a turn.</li>
       <li><b>3D camera:</b> drag with one finger to slide around, pinch to zoom and twist two fingers to turn. With a mouse: drag to turn the camera, right-drag to slide, wheel to zoom. The arrow keys slide and [ ] turn. &#x27F2; &#x27F3; turn, &#x2195; tilts, &#x2922; shows everything. &#x1F3AC; switches the low dramatic cameras for volleys on or off.</li>
       <li><b>At sea:</b> steer with ◀ ▶. Ships sail fastest with the wind on their side and almost stop when pointing into it. Get the enemy beside you and fire a broadside. Chain shot wrecks sails. Board a badly hurt ship to capture it.</li>
     </ul>
@@ -2208,7 +2210,7 @@ function renderPanel() {
     h += '<div class="ulist">';
     a.units.forEach((u, i) => {
       const chk = own && !a.moved ? '<input type="checkbox" data-pick="' + i + '"' + (!MAP.picks || MAP.picks.includes(i) ? " checked" : "") + '>' : '';
-      h += '<div class="urow">' + chk + '<span class="ic">' + UT[u.t].ic + '</span><span class="nm">' + uname(u.t, a.side) + '</span><span class="bar"><i style="width:' + Math.round(u.str * 100) + '%;background:' + (u.str > 0.6 ? '#4fcf6a' : u.str > 0.35 ? '#f2c14e' : '#e0383f') + '"></i></span><span style="width:46px;text-align:right">' + Math.round(u.str * UT[u.t].figs * 25) + '</span></div>';
+      h += '<div class="urow">' + chk + '<span class="ic">' + UT[u.t].ic + '</span><span class="nm">' + uname(u.t, a.side) + (window.SYWX ? SYWX.tag(u) : '') + '</span><span class="bar"><i style="width:' + Math.round(u.str * 100) + '%;background:' + (u.str > 0.6 ? '#4fcf6a' : u.str > 0.35 ? '#f2c14e' : '#e0383f') + '"></i></span><span style="width:46px;text-align:right">' + Math.round(u.str * UT[u.t].figs * 25) + '</span></div>';
     });
     h += '</div>';
     if (!own) h += '<div class="hint" style="margin-top:6px">Enemy army, strength about ' + Math.round(armyPower(a.units, "def", n.terrain)) + '.</div>';
@@ -2252,12 +2254,12 @@ function openRecruit(id) {
     const full = r.kind === "u" && army >= 8;
     const row = document.createElement("div"); row.className = "rrow";
     row.innerHTML = '<div class="ic">' + d.ic + '</div><div class="tx"><b>' + nm + '</b><small>' + desc + (r.ok ? '' : ' Only in towns.') + '</small></div>';
-    const b = document.createElement("button"); b.className = "sm"; b.textContent = d.cost;
-    b.disabled = !r.ok || C.gold[side] < d.cost || full;
+    const b = document.createElement("button"); b.className = "sm"; const price = r.kind === "u" && window.SYWX ? SYWX.cost(d.cost) : d.cost; b.textContent = price;
+    b.disabled = !r.ok || C.gold[side] < price || full;
     b.onclick = () => {
-      if (C.gold[side] < d.cost) return;
-      C.gold[side] -= d.cost;
-      if (r.kind === "u") { if (!st.army) st.army = { side, moved: true, units: [] }; st.army.units.push({ t: r.t, str: 1, v: C.uid % 8, id: C.uid++ }); }
+      if (C.gold[side] < price) return;
+      C.gold[side] -= price;
+      if (r.kind === "u") { if (!st.army) st.army = { side, moved: true, units: [] }; st.army.units.push({ t: r.t, str: 1, v: C.uid % 8, id: C.uid++, xp: window.SYWX ? SYWX.fresh(id) : 0 }); }
       else { if (!st.fleet) st.fleet = { side, moved: true, ships: [] }; st.fleet.ships.push({ t: r.t, hull: 1, id: C.uid++ }); }
       sfx.good(); save(); openRecruit(id); renderPanel(); updateHud();
     };
@@ -2421,7 +2423,7 @@ function showResult(res, title, attWon, playerAtt, node, done, naval) {
   $("rsStars").textContent = res.auto ? "" : "★".repeat(stars) + "☆".repeat(3 - stars);
   $("rsStats").innerHTML = res.auto ? '<div>Result<b>' + (win ? "Won" : "Lost") + '</b></div><div>Decided by<b>the generals</b></div>' :
     naval ? '<div>Enemy ships sunk<b>' + (st.sunk || 0) + '</b></div><div>Ships captured<b>' + (st.captured || 0) + '</b></div><div>Broadsides<b>' + (st.broadsides || 0) + '</b></div><div>Your ships lost<b>' + (st.lost || 0) + '</b></div>' :
-      '<div>Perfect volleys<b>' + (st.perfects || 0) + '</b></div><div>Volleys fired<b>' + (st.volleys || 0) + '</b></div><div>Enemy soldiers hit<b>' + fmt((st.killed || 0) * 25) + '</b></div><div>Your soldiers lost<b>' + fmt((st.lost || 0) * 25) + '</b></div>';
+      st.tw ? st.tw : '<div>Perfect volleys<b>' + (st.perfects || 0) + '</b></div><div>Volleys fired<b>' + (st.volleys || 0) + '</b></div><div>Enemy soldiers hit<b>' + fmt((st.killed || 0) * 25) + '</b></div><div>Your soldiers lost<b>' + fmt((st.lost || 0) * 25) + '</b></div>';
   $("rsHist").innerHTML = node ? (attWon ? NODE[node.id].name + " now belongs to " + (playerAtt === win ? "you" : "the enemy") + "." : NODE[node.id].name + " stays in " + (playerAtt ? "enemy" : "your") + " hands.") + (res.retreat ? " You pulled your army back in good order." : "") : "";
   $("rsOk").onclick = () => { $("resultOv").hidden = true; enterMap(); done && done(); };
   $("resultOv").hidden = false;
@@ -2482,7 +2484,7 @@ function endCampaign(winner) {
   $("endTitle").textContent = win ? (byTreaty ? "Victory by treaty!" : "You have won the war!") : (byTreaty ? "The war is lost at the peace table" : "Your side has lost the war");
   const stars = win ? (byTreaty ? 1 : 2) + (C.diff >= 1 ? 1 : 0) : 0;
   $("endStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-  $("endStats").innerHTML = '<div>Score<b>' + fmt(score) + '</b></div><div>Battles won<b>' + C.won + ' of ' + C.battles + '</b></div><div>Perfect volleys<b>' + C.perfects + '</b></div><div>Finished<b>' + dateStr(Math.min(C.turn, 11)) + '</b></div>';
+  $("endStats").innerHTML = '<div>Score<b>' + fmt(score) + '</b></div><div>Battles won<b>' + C.won + ' of ' + C.battles + '</b></div><div>Battle honours<b>' + C.perfects + '</b></div><div>Finished<b>' + dateStr(Math.min(C.turn, 11)) + '</b></div>';
   $("endHist").innerHTML = (C.side === "GB" ? (win ? "Just like the real war. In 1760 Montreal surrendered, and in the Treaty of Paris (1763) France gave Canada to Britain. Thirteen years later, some of the same colonies would rebel against Britain..." : "History turned out differently! In the real war Britain won, and the Treaty of Paris (1763) gave Canada to Britain.") : (win ? "You changed history! In the real war Britain captured Quebec in 1759 and Montreal in 1760, and France lost Canada in the Treaty of Paris (1763)." : "Just like the real war. Montreal surrendered in 1760 and France gave Canada to Britain in the Treaty of Paris (1763). French language and culture lived on in Quebec, as they still do today."));
   $("endOv").hidden = false;
   if (win) { sfx.fanfare(); sfx.cheer(); } else sfx.sad();
@@ -4858,8 +4860,8 @@ function startQuick(q) {
     $("rsStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
     $("rsStats").innerHTML = q.type === "naval"
       ? '<div>Enemy ships sunk<b>' + (st.sunk || 0) + '</b></div><div>Ships captured<b>' + (st.captured || 0) + '</b></div><div>Broadsides fired<b>' + (st.broadsides || 0) + '</b></div><div>Rakes<b>' + (st.rakes || 0) + '</b></div>'
-      : '<div>Perfect volleys<b>' + (st.perfects || 0) + '</b></div><div>Volleys fired<b>' + (st.volleys || 0) + '</b></div><div>Enemy soldiers hit<b>' + fmt((st.killed || 0) * 25) + '</b></div><div>Your soldiers lost<b>' + fmt((st.lost || 0) * 25) + '</b></div>';
-    $("rsHist").innerHTML = "<em>What really happened: </em>" + q.real + (res.win && stars < 3 ? "<br><br>For more stars: " + (q.type === "naval" ? "capture a ship by boarding and lose none of your own." : "fire a PERFECT VOLLEY, don't let anyone fire without orders, and keep your losses low.") : "");
+      : st.tw ? st.tw : '<div>Perfect volleys<b>' + (st.perfects || 0) + '</b></div><div>Volleys fired<b>' + (st.volleys || 0) + '</b></div><div>Enemy soldiers hit<b>' + fmt((st.killed || 0) * 25) + '</b></div><div>Your soldiers lost<b>' + fmt((st.lost || 0) * 25) + '</b></div>';
+    $("rsHist").innerHTML = "<em>What really happened: </em>" + q.real + (res.win && stars < 3 ? "<br><br>For more stars: " + (q.type === "naval" ? "capture a ship by boarding and lose none of your own." : (st.tw ? "keep more than three quarters of your men, and keep your general safe." : "fire a PERFECT VOLLEY, don't let anyone fire without orders, and keep your losses low.")) : "");
     $("rsOk").onclick = () => { $("resultOv").hidden = true; B = null; N = null; showUI("none"); openTitle(); openQuick(); };
     $("resultOv").hidden = false;
     updateHud();
@@ -5149,6 +5151,7 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe($("stage")
 // ---------------- loop ----------------
 let last = performance.now(), titleT = 0;
 function frame(now) {
+  if (window.SYWX && SYWX.busy()) { last = now; requestAnimationFrame(frame); return; } // a battle is open on top
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const k = cv.width / W;
   ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -5188,13 +5191,19 @@ if (window.Leaderboard) {
   if (Leaderboard.getName() && S.best >= 1) Leaderboard.submit(S.best);
 }
 </script>
+<script src="musket-battle.js?v=20261225d"></script>
+<script src="musket-fields.js?v=20261225d"></script>
+<script src="musket-maps.js?v=20261225d"></script>
+<script src="musket-campaign.js?v=20261225d"></script>
+<script src="musket-open.js?v=20261225d"></script>
+<script src="syw-war.js?v=20261225d"></script>
 
 <section class="gh-about" aria-label="About Seven Years' War" style="max-width:1040px;margin:28px auto 0;padding:20px 22px;border-radius:18px;background:rgba(255,255,255,.05);box-shadow:0 0 0 1px rgba(255,255,255,.1);color:#e9ecf5;font:600 15px/1.55 Nunito,system-ui,-apple-system,Segoe UI,sans-serif;text-align:left;user-select:text;-webkit-user-select:text">
 <style>.gh-about h2{font:400 22px/1.2 "Lilita One",system-ui,sans-serif;margin:0 0 8px;color:#ffcc33}.gh-about h3{font-size:16px;margin:16px 0 6px;color:#fff}.gh-about p{margin:0 0 8px}.gh-about ol{margin:0;padding-left:22px}.gh-about li{margin:3px 0}.gh-about nav{display:flex;flex-wrap:wrap;gap:8px}.gh-about nav a{color:#ffcc33;font-weight:800;text-decoration:none;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08)}.gh-about nav a:hover{background:rgba(255,255,255,.16)}</style>
 <h2>About Seven Years' War</h2>
 <p>Seven Years' War covers the whole war in North America from 1755 to 1760 in 3D. Pick Britain or France and fight for the continent.</p>
 <h3>How to play</h3>
-<ol><li>Move armies and fleets on the campaign map and recruit more troops.</li><li>Fight each battle yourself or auto-resolve it.</li><li>Battles include line volleys, forest ambushes, sieges, beach landings and sea battles.</li><li>Play through 8 historic battles.</li></ol>
+<ol><li>Move armies and fleets on the campaign map and recruit more troops.</li><li>Fight each battle yourself or auto-resolve it.</li><li>Research new ideas, build, set taxes and raise your generals.</li><li>Command every regiment in 3D: open fields, forest ambushes, sieges, beach landings and sea battles.</li><li>Play through 8 historic battles.</li></ol>
 <p style="margin-top:12px">Seven Years' War is free to play in your browser on iPad, phone or computer, with nothing to download. Make a free GH Games account to save your progress online, earn PhatCoin and climb the leaderboard.</p>
 <h3>More free games</h3>
 <nav><a href="culloden.html">Culloden</a><a href="fontenoy.html">Fontenoy</a><a href="iron-command.html">Iron Command</a><a href="over-the-top.html">Over the Top</a><a href="plains-of-abraham.html">Plains of Abraham</a><a href="./">All GH Games</a></nav>

@@ -123,7 +123,10 @@ function fireStep(dt) {
 
 /* ---- AGM-28 Hound Dog: the B-52's own cruise missile, for clearing radars and missile sites out of the way ---- */
 function houndGeo() { return X.air().hound(); }
-function hangHounds(b) { if (!X.houndPos) return; b.userData.hounds = X.houndPos.map(function (q) { var h = houndGeo(); h.position.set(q[0], q[1], q[2]); b.add(h); return h; }); }
+function hangHounds(b) { if (!X.houndPos) return; b.userData.hounds = X.houndPos.map(function (q) { var h = houndGeo(); h.position.set(q[0], q[1], q[2]); b.add(h); if (!b.userData.hp) b.add(houndPylon(q)); return h; }); b.userData.hp = 1; }
+// the swept pylon that carries each one under the wing, between the body and the inboard engines
+function houndPylon(q) { var s = new THREE.Shape([[-0.6, 0.28], [2.9, 0.28], [6.2, 2.05], [2.0, 2.05]].map(function (p) { return new THREE.Vector2(p[0], p[1]); })), g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.09, bevelThickness: 0.07, bevelSegments: 2 }); g.rotateY(-Math.PI / 2); g.translate(0.06, 0, 0);
+  var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb6bec6, roughness: 0.55, metalness: 0.1 })); m.position.set(q[0], q[1], q[2]); m.castShadow = true; return m; }
 function houndTarget() { var p = P(), best = null, bd = 13000; X.fwd(C); X.sites().forEach(function (s) { if (s.hd) return; A.copy(s.pos).sub(p.pos); var d = A.length(); if (d < 1200 || d > bd) return; A.y = 0; A.normalize(); B.copy(C).setY(0).normalize(); if (A.dot(B) < 0.5) return; bd = d; best = s; }); return best; }
 function hound() {
   var p = P(); if (!X.houndPos || G.phase !== "pen" || !p || p.dead) return; if (houndN <= 0) { X.radio("<b>Navigator:</b> No Hound Dogs left.", "r"); return; }

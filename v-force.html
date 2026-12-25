@@ -610,8 +610,8 @@ var PAINTS = [
 
 /* ---------------- renderer ---------------- */
 var canvas = $("c");
-var renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias: S.gfx===0 && !TOUCH, powerPreference:"high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, S.gfx>0 ? (TOUCH ? 1.6 : 2) : 1.25));
+var renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias: S.gfx===0, powerPreference:"high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, S.gfx>0 ? (TOUCH ? 1.6 : 2) : (TOUCH ? 2 : 1.25)));
 renderer.setSize(innerWidth, innerHeight, false);
 var camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 1, 30000);
 var scene = new THREE.Scene();
@@ -1241,16 +1241,16 @@ function beginScramble(){
   // the ORP: four bombers in echelon at 45 degrees beside the runway threshold (yours first)
   [[-112,160],[-135,217],[-158,274],[-181,331]].forEach(function(p, i){
     var b = makeBomber(i===0 ? S.paint : 0, i===0 ? acType() : ACK[(ACK.indexOf(acType())+i)%3]); b.position.set(p[0], ACFT[b.userData.type].gearH, p[1]); b.rotation.y = -Math.PI/4;
-    scene.add(b); pads.push(b);
+    scene.add(b); pads.push(b); W.blob(b, 3.4, 26, 0.32 - b.position.y); W.blob(b, 15, 13, 0.31 - b.position.y);
   });
   bomber = pads[0];
   var hatch = bomber.userData.hatch.clone().applyQuaternion(bomber.quaternion).add(bomber.position); hatch.y = 0;
   G.hatch = hatch;
   ring = new THREE.Mesh(new THREE.TorusGeometry(3,0.35,6,24), new THREE.MeshBasicMaterial({ color:0xffcb3d })); ring.rotation.x = Math.PI/2; ring.position.copy(hatch).setY(0.4); scene.add(ring);
-  crew = makeCrewman(); crew.position.set(-168,0,160); crew.rotation.y = Math.PI*0.5; scene.add(crew);
+  crew = makeCrewman(); crew.position.set(-168,0,160); crew.rotation.y = Math.PI*0.5; scene.add(crew); W.blob(crew, 0.8, 0.8, 0.31);
   try { if (window.Gear) Gear.dress(crew, { forward:"z", head:crew.userData.head, torso:crew.userData.torso, height:1.8, feet:0 }); } catch(e){}
   others = [];
-  for (var i=0;i<12;i++){ var c = makeCrewman(); c.position.set(-171+rnd(-3,3), 0, 163+rnd(-6,6)); scene.add(c);
+  for (var i=0;i<12;i++){ var c = makeCrewman(); c.position.set(-171+rnd(-3,3), 0, 163+rnd(-6,6)); scene.add(c); W.blob(c, 0.8, 0.8, 0.31);
     var b2 = pads[i%4]; var h2 = b2.userData.hatch.clone().add(V1.set(rnd(-0.6,0.6),0,rnd(-0.5,0.5))).applyQuaternion(b2.quaternion).add(b2.position); h2.y = 0;
     others.push({ c:c, to:h2, spd:rnd(6.0,7.4)*(i%4?1:1.12), delay:rnd(0,1.4), done:false, pad:i%4 }); }
   G.aboard = false; G.started = false; G.rs = 5; G.camYaw = Math.atan2(hatch.x-crew.position.x, hatch.z-crew.position.z);

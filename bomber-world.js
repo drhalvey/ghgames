@@ -7,7 +7,7 @@
 (function () {
 "use strict";
 window.BomberWorld = function (opt) {
-var THREE = window.THREE, renderer = opt.renderer, HI = opt.gfx > 0, TOUCH = !!opt.touch;
+var THREE = window.THREE, renderer = opt.renderer, HI = opt.gfx > 0, TOUCH = !!opt.touch, ratioU = { value: opt.renderer.getPixelRatio() };
 var TAU = Math.PI * 2;
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -222,7 +222,7 @@ function starField(night, sunD) {
     sp.push(v.x * 18000, v.y * 18000, v.z * 18000); sc2.push(tc[0] * b, tc[1] * b, tc[2] * b); sz.push(big ? 3.2 : 1.8);
   }
   var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); g.setAttribute("aC", new THREE.Float32BufferAttribute(sc2, 3)); g.setAttribute("aS", new THREE.Float32BufferAttribute(sz, 1));
-  var m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { fxT: U.fxT, uP: { value: renderer.getPixelRatio() } },
+  var m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { fxT: U.fxT, uP: ratioU },
     vertexShader: "attribute vec3 aC; attribute float aS; uniform float fxT,uP; varying vec3 vC; void main(){ vC=aC*(.8+.2*sin(fxT*(2.+fract(position.x)*5.)+position.z)); gl_PointSize=aS*uP; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader: "varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5); gl_FragColor=vec4(vC*smoothstep(.5,.1,r),1.); }" });
   var p = new THREE.Points(g, m); p.renderOrder = -9; p.frustumCulled = false; return p;
@@ -798,9 +798,15 @@ function render(sc, cam) {
 // a second small view (the bomb bay camera) straight to the screen
 function renderInset(sc, cam) { sync(sc, cam); partsDraw(cam); U.fxTM.value = 1; var a = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(sc, cam); renderer.shadowMap.autoUpdate = a; U.fxOn.value = 0; }
 // once a frame, with the real time since the last one: keeps the game smooth by easing the picture quality down when it has to
-var avg = 0.016, hold = 3, bad = 0;
+var avg = 0.016, hold = 3, bad = 0, PR0 = renderer.getPixelRatio();
+// the simple picture draws at the full sharpness of the screen, and gives some of it up only on a phone that cannot keep pace
+function perfLite(real) {
+  if (real > 0.25 || document.hidden) return; avg += (real - avg) * 0.04; hold -= real; if (hold > 0 || avg < 1 / 38) return;
+  var r = renderer.getPixelRatio(), n = Math.max(Math.min(1, PR0), r - 0.35); hold = 2.5; if (n < r) { renderer.setPixelRatio(n); ratioU.value = n; }
+}
 function perf(real) {
-  if (!post || real > 0.25 || document.hidden) return; avg += (real - avg) * 0.04; hold -= real; if (hold > 0) return;
+  if (!post) return perfLite(real);
+  if (real > 0.25 || document.hidden) return; avg += (real - avg) * 0.04; hold -= real; if (hold > 0) return;
   if (avg > 1 / 38) { bad++; hold = 2.5; if (rs > 0.62) rs = Math.max(0.6, rs - 0.14); else if (tier < 2) tier++; else if (cur.shadowOff !== 1) { cur.shadowOff = 1; renderer.shadowMap.autoUpdate = true; if (cur.sun) cur.sun.castShadow = false; } }
   else if (avg < 1 / 57 && rs < 1 && bad < 3) { rs = Math.min(1, rs + 0.07); hold = 5; }
 }
@@ -809,7 +815,15 @@ function step(dt, cam) {
   look.hurt = Math.max(0, look.hurt - dt * 0.9); if (cur.shadowOff && cur.sun) cur.sun.castShadow = false;
 }
 
-return { nat: NAT, wTex: wTex, geoJoin: geoJoin, kit: kit, TOD: TOD, THEMES: THEMES, cur: cur, look: look, setupSky: setupSky, clouds: clouds, cloudsFollow: cloudsFollow, partsReset: partsReset, puff: puff, partsStep: partsStep, parts: PARTS, explode: explode, flak: flak, smokeMat: smokeMat, boomLight: boomLight,
+// a soft dark patch under people and aircraft on the ground, for the simple picture, which has no real shadows
+var BLOB = null;
+function blob(o, w, l, y) {
+  if (HI) return; if (!BLOB) { var c = document.createElement("canvas"); c.width = c.height = 64; var x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(8,10,14,.62)"); g.addColorStop(0.45, "rgba(8,10,14,.42)"); g.addColorStop(1, "rgba(8,10,14,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    BLOB = { m: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), g: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2) }; }
+  var m = new THREE.Mesh(BLOB.g, BLOB.m); m.scale.set(w, 1, l); m.position.y = y; m.renderOrder = 2; o.add(m);
+}
+
+return { nat: NAT, blob: blob, wTex: wTex, geoJoin: geoJoin, kit: kit, TOD: TOD, THEMES: THEMES, cur: cur, look: look, setupSky: setupSky, clouds: clouds, cloudsFollow: cloudsFollow, partsReset: partsReset, puff: puff, partsStep: partsStep, parts: PARTS, explode: explode, flak: flak, smokeMat: smokeMat, boomLight: boomLight,
   H: H, meshH: meshH, groundCol: function (c, y, ny, x, z) { if (!TER) return c; var m = [0, 0, 0, 0]; groundCol(c, y, ny, x, z, m); if (m[0] > 0) { var k = Math.min(1, m[0]) * 0.9; c.setRGB(c.r + (0.78 - c.r) * k, c.g + (0.82 - c.g) * k, c.b + (0.88 - c.b) * k); } return c; }, vnoise: vnoise, riverX: riverX, wireX: function (z) { return riverX(z) - 330 + Math.sin(z * 0.0021 - 330) * 60; }, buildTerrain: buildTerrain, terrainUpdate: terrainUpdate, clear: function () { TER = null; PM = null; FLO = null; cur.focus = null; cur.hold = false; }, seed: function (s) { SEED = s; }, get ter() { return TER; },
   countryside: countryside, sea: sea, groundMat: groundMat, treeGeo: treeGeo, treeMat: treeMat, setShadow: setShadow, adopt: adopt, focus: function (p, r) { cur.focus = p; if (r && r !== cur.shadowR) setShadow(r); }, render: render, renderInset: renderInset, set over(f) { api.over = f; }, step: step, perf: perf, info: function () { return { post: !!post, rs: rs, tier: tier, avg: avg }; } };
 };

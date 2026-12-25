@@ -13,7 +13,7 @@ function dress(u) { // what a regiment wears
 }
 
 function make(B, W, o) {
-  const scene = W.scene, H = W.H, coarse = o.coarse, S = o.sound, army = o.army, you = B.you, units = B.units; army.clear();
+  const field = B.field, boats = []; let seaT = false; const scene = W.scene, H = W.H, coarse = o.coarse, S = o.sound, army = o.army, you = B.you, units = B.units; army.clear();
   const mat = new T3.Matrix4(), mr = new T3.Matrix4(), e1 = new T3.Euler(0, 0, 0, "YXZ"), fr = new T3.Frustum(), pm = new T3.Matrix4(), sph = new T3.Sphere();
   const falling = [], loose = []; let time = 0, tune = { steel: 0, pop: 0, step: 0, hoof: 0, drum: 0, cheer: -9 };
   for (const u of units) { u.look = dress(u); u.pos = B.centre(u); u.flags = []; const d = u.def; if (u.cls !== "gun" && !(u.T.loose && u.type !== "light")) { const n = u.cls === "inf" && u.type !== "light" ? 2 : 1; for (let i = 0; i < n; i++) u.flags.push(new MA.Flag(scene, i && d.flag === "union" ? "union" : d.flag || "union", i ? (d.flag === "union" ? 0x24357a : d.face) : d.face, d.coat, u.cls === "cav")); } for (const m of u.men) { m.px = m.x; m.pz = m.z; m.ps = m.i * 1.7; m.sd = hash(m.i + u.id * 31); } }
@@ -40,16 +40,18 @@ function make(B, W, o) {
     return u.st === "ok" && (u.tgt || B.t - u.underShot < 8) ? "ready" : u.form === "square" ? (m.rk === 0 ? "guard" : "ready") : "stand";
   }
 
+  // enough boats to hold the men who are still on the water
+  function afloat(u) { const d = u._d || B.dims(u), s = Math.sin(u.h), c = Math.cos(u.h), nx = Math.max(1, Math.ceil(d.hw * 2 / 3.4)), len = d.f + d.b, nz = Math.max(1, Math.ceil(len / 9.4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const l = ((i + 0.5) / nx - 0.5) * d.hw * 2, f = d.f - (j + 0.5) / nz * len, x = u.x + s * f - c * l, z = u.z + c * f + s * l; if (z > field.sea.z - 5) boats.push([x, z, u.h]); } }
   function frame(a, dt) { // a: how far we are between two steps of the battle
-    time += dt; MA.wind.value = time; const cam = W.camera; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); army.begin(cam.position); const secret = B.phase === "deploy";
+    time += dt; MA.wind.value = time; const cam = W.camera; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); army.begin(cam.position); const secret = B.phase === "deploy"; boats.length = 0;
     for (const u of units) {
-      const gone = u.n <= 0 || u.st === "gone" || (u.reserve > 0) || (u.side !== you && u.hidden && !o.showAll); let sx = 0, sz = 0, n = 0, far = 0;
+      const gone = u.n <= 0 || u.st === "gone" || (u.reserve > 0) || (u.side !== you && u.hidden && !o.showAll); if (u.lookT !== u.type) { u.lookT = u.type; u.look = dress(u); } let sx = 0, sz = 0, n = 0, far = 0;
       if (u.n > 0) for (const m of u.men) if (m.up) { sx += m.x; sz += m.z; n++; } if (n) { u.pos[0] = sx / n; u.pos[1] = sz / n; }
       u.seen = !gone; const d = u._d || B.dims(u); sph.center.set(u.pos[0], H(u.pos[0], u.pos[1]) + 2, u.pos[1]); sph.radius = Math.hypot(d.hw, d.b) + (u.st === "rout" || u.lag > 3 ? 40 : 12); u.vis = !gone && fr.intersectsSphere(sph);
       for (const f of u.flags) f.g.visible = false; if (!u.vis) continue;
-      const cav = u.cls === "cav", k = u.look.kind, c = u.look.col;
+      const cav = u.cls === "cav", k = u.look.kind, c = u.look.col, wet = field.sea && u.z > field.sea.z - 14; if (wet) afloat(u);
       for (const m of u.men) {
-        if (!m.up) continue; const x = m.px + (m.x - m.px) * a, z = m.pz + (m.z - m.pz) * a, y = H(x, z), v = m.v; let p, amp = 0;
+        if (!m.up) continue; if (u.house && m.rk > 0) continue; const x = m.px + (m.x - m.px) * a, z = m.pz + (m.z - m.pz) * a, boat = wet && z > field.sea.z, y = boat ? field.sea.y + 0.35 : H(x, z), v = boat ? 0 : m.v; let p, amp = 0;
         if (v > 0.25) { const run = v > 3.2; m.ps += v * dt * (cav ? (v > 7 ? 1.5 : 2.4) : run ? 2.6 : 3.7); amp = cav ? clamp(v * 0.09, 0.2, 0.75) : clamp(v * 0.22, 0.2, 0.85); }
         if (cav) { p = u.type === "staff" && m.role === 5 ? "rideG" : m.act === 2 ? "rideCut" : m.role === 2 ? "rideG" : u.chg || u.mel > 0 ? "rideC" : "ride"; if (m.act && v < 0.3) { m.ps += dt * 3; amp = 0.12; } }
         else if (u.guns) { const g = u.guns[Math.floor(m.slot / MB.CREW) % u.guns.length], q = m.slot % MB.CREW; p = u.st === "rout" ? "flee" : m.act === 2 ? "thrust" : v > 0.35 || !g || g.rl <= 0 || !u.tgt ? (q === 2 ? "linstock" : "gunner") : q === 0 && g.rl > 2.5 && g.rl < 7 ? "rammer" : q === 2 ? "linstock" : "gunner"; }
@@ -61,8 +63,8 @@ function make(B, W, o) {
     }
     for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i]; f.t += dt; const q = Math.min(1, f.t / f.len), s = f.fwd ? 1 : -1; e1.set(s * q * q * PI / 2 * 0.97, f.yaw, f.roll * q); mr.makeRotationFromEuler(e1); mat.copy(mr); mat.setPosition(f.x, H(f.x, f.z) + 0.16 * q + f.up * (1 - q), f.z); if (q < 1) army.manM(mat, f.kind, f.pose, f.col, f.sd); else { army.bury(mat, f.kind, f.pose, f.col, f.sd); falling.splice(i, 1); } }
     for (let i = loose.length - 1; i >= 0; i--) { const h = loose[i]; h.t += dt; h.x += Math.sin(h.h) * 9 * dt; h.z += Math.cos(h.h) * 9 * dt; h.ps += 13 * dt; if (h.t > 9) { loose.splice(i, 1); continue; } army.man(h.x, H(h.x, h.z), h.z, h.h, h.kind, "horse", h.col, h.ps, 0.75, h.sd, 1); }
-    army.end();
-    W.balls(B.balls.map(b => [b.x, H(b.x, b.z) + b.y + Math.abs(Math.sin(b.d * 0.09)) * (b.g ? 0.5 : 0.8), b.z]));
+    army.end(); if (field.sea) W.boats(boats); if (B.stakes.length !== seaT || secret) { seaT = B.stakes.length; W.stakes(B.stakes); }
+    W.balls(B.balls.map(b => [b.x, H(b.x, b.z) + b.y + (b.shell ? Math.sin(Math.min(1, b.d / b.land) * PI) * b.land * 0.17 : 0) + Math.abs(Math.sin(b.d * 0.09)) * (b.g ? 0.5 : 0.8), b.z]));
     dust(dt); hum(dt);
   }
   function dust(dt) { for (const u of units) { if (!u.vis) continue; if (u.cls === "cav" && u.moving && u.run && Math.random() < dt * u.n * 0.35) { const m = u.men[Math.floor(Math.random() * u.men.length)]; if (m.up) W.puff(m.x, H(m.x, m.z) + 0.3, m.z, 0.6, 0.28, 1.6, 1.2, 0, 0, 1); } } }
@@ -81,6 +83,10 @@ function make(B, W, o) {
     else if (k === "volley") { if (e.n > 9) flying(() => { const v = hear(u.pos[0], u.pos[1]); if (v > 0.45) S.sfx.volley(clamp(e.n / 16 * v, 0.6, 4)); else { S.noise(0.9, 420, "lowpass", 0.5 * v + 0.08, 1, 0, side(u.pos[0], u.pos[1])); } }); }
     else if (k === "gun") { const s = Math.sin(e.h), c = Math.cos(e.h), y = H(e.x, e.z) + 1.05, n = coarse ? 7 : 13; W.flash(e.x + s * 2, y, e.z + c * 2, 1.7, 0.12); for (let i = 0; i < n; i++) { const v = rnd(1, 15), q = 1.6 + i * 0.32; W.puff(e.x + s * q + rnd(-0.4, 0.4), y + rnd(-0.3, 0.5), e.z + c * q + rnd(-0.4, 0.4), rnd(0.35, 0.95), rnd(0.4, 0.7), rnd(4, 11), rnd(0.7, 1.5), s * v + rnd(-1.6, 1.6), c * v + rnd(-1.6, 1.6)); } flying(() => S.sfx.boom(side(e.x, e.z), hear(e.x, e.z) > 0.7)); }
     else if (k === "graze") { W.furrow(e.x, e.z, e.h); flying(() => { if (hear(e.x, e.z) > 0.55) S.sfx.thud(side(e.x, e.z)); }); }
+    else if (k === "burst") { W.burst(e.x, e.z); flying(() => S.sfx.boom(side(e.x, e.z), false)); }
+    else if (k === "wallhit") { const y = H(e.x, e.z) + 1.6; for (let i = 0; i < 5; i++) W.puff(e.x, y + Math.random(), e.z, 0.6, 0.7, 2.2, 1.5, rnd(-3, 3), rnd(-3, 3), 1); flying(() => S.sfx.thud(side(e.x, e.z))); }
+    else if (k === "breach") { W.breach(e.i, e.w); flying(() => { S.sfx.boom(side(e.x, e.z), true); S.sfx.thud(side(e.x, e.z)); }); }
+    else if (k === "inspire") { u.buff.cheer = time + 2; flying(() => S.huzzah(0.7 * hear(u.pos[0], u.pos[1]))); }
     else if (k === "steel") { if (tune.steel < 3) { tune.steel++; flying(() => { if (hear(e.x, e.z) > 0.5) S.sfx.clash(side(e.x, e.z)); }); } }
     else if (k === "die") {
       const m = e.m, cav = u.cls === "cav", run = e.run || u.st === "rout"; if (!u.vis && falling.length > 30) return; const L = u.look;
@@ -93,7 +99,7 @@ function make(B, W, o) {
     else if (k === "present") flying(() => S.sfx.cock());
   }
   function tick() { tune.steel = Math.max(0, tune.steel - 1); tune.pop = Math.max(0, tune.pop - 2); }
-  function dispose() { for (const u of units) for (const f of u.flags) { scene.remove(f.g); f.tex.dispose(); f.cloth.geometry.dispose(); f.cloth.material.dispose(); } army.clear(); army.begin(W.camera.position); army.end(); W.clearFx(); W.balls([]); W.marks([], [], []); W.fansOff(0); }
+  function dispose() { for (const u of units) for (const f of u.flags) { scene.remove(f.g); f.tex.dispose(); f.cloth.geometry.dispose(); f.cloth.material.dispose(); } army.clear(); army.begin(W.camera.position); army.end(); W.clearFx(); W.balls([]); W.stakes([]); if (field.sea) W.boats([]); W.marks([], [], []); W.fansOff(0); }
   return { before, frame, event, tick, dispose, side, hear };
 }
 root.MusketDraw = { make, dress };

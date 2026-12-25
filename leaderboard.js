@@ -125,26 +125,26 @@
     + ".lb-nickbar input{background:#10141f;border:1px solid #2a3650;color:#eef1f8;border-radius:8px;padding:8px 10px;font-family:inherit;width:60%}"
     + ".lb-nickbar button,.lb button{font-family:inherit;cursor:pointer}"
     + ".lb-nickbar .go,.lb .go{background:#5b8cff;border:none;color:#fff;border-radius:8px;padding:8px 12px;margin-left:6px}"
-    + ".lb-nickbar .link,.lb .link{background:none;border:none;color:#8d96ad;text-decoration:underline;padding:0 0 0 4px}"
+    + ".lb-nickbar .link,.lb .link{background:none;border:none;color:#b4bdd3;text-decoration:underline;padding:0 0 0 4px}"
     + ".lb{max-width:360px;margin:16px auto;background:#1a2030;border:1px solid #2a3650;border-radius:14px;padding:14px;text-align:left}"
     + ".lb h3{font-size:1rem;margin:0 0 10px;text-align:center}"
     + ".lb .nick{text-align:center;font-size:.9rem;margin-bottom:10px}"
     + ".lb .nick b{color:#7dd97b}"
     + ".lb .nick input{background:#10141f;border:1px solid #2a3650;color:#eef1f8;border-radius:8px;padding:7px 9px;font-family:inherit;width:55%}"
     + ".lb .tabs{display:flex;gap:4px;margin-bottom:10px}"
-    + ".lb .tabs button{flex:1;background:#26304a;border:1px solid #3a4a70;color:#8d96ad;border-radius:7px;padding:6px 0;font-size:.72rem}"
+    + ".lb .tabs button{flex:1;background:#26304a;border:1px solid #4a5c88;color:#d5dcee;border-radius:7px;padding:9px 0;font-size:.8rem}"
     + ".lb .tabs button.on{background:#5b8cff;border-color:#5b8cff;color:#fff}"
     + ".lb .you{background:#1f3326;border:1px solid #2f6b3f;color:#9be8a0;border-radius:8px;padding:6px 8px;font-size:.82rem;text-align:center;margin-bottom:8px}"
     + ".lb ol{list-style:none;margin:0;padding:0;min-height:120px}"
     + ".lb li{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid #232c44;font-size:.9rem}"
-    + ".lb li .r{color:#8d96ad;width:26px}.lb li .medal{width:26px}"
+    + ".lb li .r{color:#b4bdd3;width:26px}.lb li .medal{width:26px}"
     + ".lb li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
     + ".lb li .sc{font-weight:600}"
     + ".lb li.me{color:#7dd97b;font-weight:600}"
-    + ".lb .note{color:#5c6680;font-size:.72rem;text-align:center;margin-top:8px}"
-    + ".lb li.ai{color:#8d96ad;font-style:italic}"
-    + ".lb li.ai .tag{font-style:normal;font-size:.62rem;font-weight:700;background:#3a4a70;color:#cfd6ea;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:middle}"
-    + ".lb .empty{color:#5c6680;text-align:center;padding:20px 0;font-size:.85rem}";
+    + ".lb .note{color:#a5aec6;font-size:.78rem;text-align:center;margin-top:8px}"
+    + ".lb li.ai{color:#b4bdd3;font-style:italic}"
+    + ".lb li.ai .tag{position:static;transform:none;font-style:normal;font-size:.62rem;font-weight:700;background:#3a4a70;color:#cfd6ea;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:middle}"
+    + ".lb .empty{color:#a5aec6;text-align:center;padding:20px 0;font-size:.85rem}";
 
   function injectCSS() {
     if (document.getElementById("lb-css")) return;

@@ -472,7 +472,7 @@
   function coinHtml() { var c = coins(); if (document.querySelector(".pc-pill")) return ""; return c == null ? "" : '<span class="gha-coins"><i></i>' + Number(c).toLocaleString() + "</span>"; }
 
   var pill = null, slot = null;
-  var LABEL = { out: "Log in to save", saving: "Saving…", loading: "Loading your save…", offline: "Offline" };
+  var LABEL = { out: window.innerWidth < 600 ? "Log in" : "Log in to save", saving: "Saving…", loading: "Loading your save…", offline: "Offline" };
 
   function setStatus(s) {
     state = token() ? s : "out";

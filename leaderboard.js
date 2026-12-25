@@ -328,6 +328,33 @@
       { name: "Capt Clank", score: 7000, from: "month" },
       { name: "Maj Gears", score: 9500, from: "all" },
       { name: "Col Chrome", score: 12500, from: "all" }
+    ],
+    "fontenoy-v2": [
+      { name: "Pvt Pixel", score: 500, from: "day" },
+      { name: "Cpl Cog", score: 1200, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3400, from: "week" },
+      { name: "Capt Clank", score: 4800, from: "month" },
+      { name: "Maj Gears", score: 6300, from: "all" },
+      { name: "Col Chrome", score: 8000, from: "all" }
+    ],
+    "culloden-v2": [
+      { name: "Pvt Pixel", score: 500, from: "day" },
+      { name: "Cpl Cog", score: 1200, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3400, from: "week" },
+      { name: "Capt Clank", score: 4800, from: "month" },
+      { name: "Maj Gears", score: 6300, from: "all" },
+      { name: "Col Chrome", score: 8000, from: "all" }
+    ],
+    "plains-of-abraham-v2": [
+      { name: "Pvt Pixel", score: 500, from: "day" },
+      { name: "Cpl Cog", score: 1200, from: "day" },
+      { name: "Sgt Sprocket", score: 2200, from: "day" },
+      { name: "Ensign Circuit", score: 3400, from: "week" },
+      { name: "Capt Clank", score: 4800, from: "month" },
+      { name: "Maj Gears", score: 6300, from: "all" },
+      { name: "Col Chrome", score: 8000, from: "all" }
     ]
   };
   function rivalsFor(cfg, period) {

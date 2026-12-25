@@ -37,6 +37,8 @@ def build(slug, crazy=False):
                if (m.group(2).endswith(".html") or "ghgames" in m.group(2) or m.group(2).startswith("http")) else m.group(0), s)
     # sentences that point players to GH Games accounts or the arcade
     s = re.sub(r'[^.>!]*GH Games account[^.<!]*[.!]', '', s)
+    if crazy:  # the portal app has its own phone layout
+        s = re.sub(r'<link rel="stylesheet" href="phone\.css">\s*|<script src="phone\.js" defer></script>\s*', "", s)
     css = '<style>[data-portal-hide]{display:none!important}</style>'
     head_add = css
     if crazy:

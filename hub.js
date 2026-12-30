@@ -24,12 +24,8 @@
 
   // ---------- continue playing ----------
   function art(href) {
-    var a = document.querySelector('#grid .tile[href="' + href + '"] .art svg');
-    if (!a) return "";
-    var c = a.cloneNode(true);
-    // gradient ids are renamed so copies never clash
-    c.querySelectorAll("[id]").forEach(function (el) { el.removeAttribute("id"); });
-    return c.outerHTML;
+    var a = document.querySelector('#grid .tile[href="' + href + '"] .art img');
+    return a ? '<img src="' + a.getAttribute("src") + '" width="480" height="300" alt="" loading="lazy">' : "";
   }
   function paintCont() {
     if (!cont || !A) return;

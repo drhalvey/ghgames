@@ -7,29 +7,16 @@
   var $ = function (id) { return document.getElementById(id); };
   var hero = $("hero"), rail = $("rail");
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var uid = 0;
 
-  // Copy a tile's cover art. Ids inside SVGs (gradients) are renamed so copies never clash.
-  function art(tile) {
-    var svg = tile.querySelector(".art svg").cloneNode(true);
-    var n = "c" + (++uid) + "_";
-    var ids = [].slice.call(svg.querySelectorAll("[id]"));
-    if (ids.length) {
-      var map = {};
-      ids.forEach(function (el) { map[el.id] = n + el.id; el.id = n + el.id; });
-      [].slice.call(svg.querySelectorAll("*")).forEach(function (el) {
-        [].slice.call(el.attributes).forEach(function (a) {
-          var v = a.value;
-          if (v.indexOf("#") < 0) return;
-          var nv = v.replace(/url\(#([^)]+)\)/g, function (m, id) { return map[id] ? "url(#" + map[id] + ")" : m; });
-          if ((a.name === "href" || a.name === "xlink:href") && map[v.slice(1)]) nv = "#" + map[v.slice(1)];
-          if (nv !== v) el.setAttribute(a.name, nv);
-        });
-      });
-    }
-    svg.removeAttribute("aria-hidden");
-    svg.setAttribute("aria-hidden", "true");
-    return svg;
+  // Copy a tile's cover picture (covers/<game>.webp, with a small covers/<game>-s.webp).
+  // big: the hero card, which wants the full size on sharp screens.
+  function art(tile, big) {
+    var src = tile.querySelector(".art img"), img = new Image(), small = src.getAttribute("src");
+    if (big) { img.sizes = "(max-width:980px) 92vw, 620px"; img.srcset = src.getAttribute("srcset"); }
+    else img.loading = "lazy";
+    img.width = 960; img.height = 600; img.alt = ""; img.decoding = "async";
+    img.src = small;
+    return img;
   }
 
   function info(tile) {
@@ -82,7 +69,7 @@
     $("heroPlay").setAttribute("aria-label", "Play " + g.title);
     card.href = g.href;
     card.setAttribute("aria-label", "Play " + g.title);
-    card.replaceChildren(art(tile));
+    card.replaceChildren(art(tile, true));
     bloom.replaceChildren(art(tile));
     thumbs.forEach(function (b, k) {
       b.classList.toggle("on", k === i);

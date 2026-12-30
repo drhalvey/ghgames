@@ -7,7 +7,7 @@ Hosted free on GitHub Pages at **ghgames.au**.
 
 ```
 ghgames/
-  index.html      the arcade homepage: console-style hero with a game rail, type filters, game tiles with drawn SVG cover art
+  index.html      the arcade homepage: console-style hero with a game rail, type filters, game tiles with cover pictures from covers/
   home.js         homepage hero, rail and filters; builds itself from the tiles in index.html
   leaderboards.html  all the leaderboards on one page
   site.css        shared look for the homepage and leaderboards page
@@ -20,6 +20,7 @@ ghgames/
   hub.js          homepage PhatCoin hub (wallet, daily bonus, shop teaser, friends) and "Continue playing"
   me.html, me.js  the player's page: PhatCoin shop, friends + gifts, invite link, account settings
   manifest.webmanifest, sw.js, icons/   "Add to Home Screen" app install (network-first, so updates show at once)
+  covers/         the home page picture for each game, taken inside the game: <name>.webp (960x600) and <name>-s.webp (480x300)
   og/             link-preview pictures for iMessage/WhatsApp (one per game + home.png)
   sql/            the database changes, kept for the record
   analytics.js    Google Analytics (set GA_ID inside; Frondi Clicker pages do not load it)
@@ -138,7 +139,7 @@ Make a free [GitHub](https://github.com) account, then a new **public** reposito
 
 1. Build a self-contained game file (one file, plain HTML/JS), touch-friendly for iPad, saved as `<name>.html`.
 2. Put `<script src="analytics.js" defer></script>` under its `<title>` so visits are counted.
-3. In `index.html`, copy an existing `<a class="tile">` block to the top of the grid and change the link, the `--glow` colour, `data-tags`, the SVG cover art, the name, the one-line description and the two tags. The hero rail and the filters pick it up automatically. Give the newest game the `<span class="badge new">New</span>` badge and take it off the old one.
+3. In `index.html`, copy an existing `<a class="tile">` block to the top of the grid and change the link, the `--glow` colour, `data-tags`, the cover picture's file names, the name, the one-line description and the two tags. Save a real picture from inside the game as `covers/<name>.webp` (960x600) and `covers/<name>-s.webp` (480x300), with no title text on it. Retake it when a game's look changes. The hero rail and the filters pick it up automatically. Give the newest game the `<span class="badge new">New</span>` badge and take it off the old one.
 4. Add `<script src="account.js" data-game="<name>"></script>` and then `<script src="phatcoin.js" data-game="<name>" data-pill="none"></script>` in `<head>` (before the game's code), and add the game's title and localStorage key(s) to `GAMES` at the top of `account.js`. The game then saves online, earns PhatCoin for play time and leaderboard places, and appears in "Continue playing". Call `PhatCoin.earn("win", 5, "why")` when someone wins.
    Copy the og/link-preview `<meta>` block from another game and make `og/<name>.png` (1200x630).
 5. If it has a leaderboard, add a `<div id="lb-...">` and a `Leaderboard.mount(...)` line to `leaderboards.html`.
